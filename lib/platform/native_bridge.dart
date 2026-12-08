@@ -165,6 +165,15 @@ class NativeBridge {
     await _call<void>('clearSmsQueue');
   }
 
+  // ---- voice ----
+  /// Opens the phone's speech recognizer. Returns ('ok', text), ('cancelled', ''),
+  /// ('unavailable', '') or ('busy', '').
+  Future<(String, String)> listen({required String lang, String prompt = ''}) async {
+    final m = await _call<Map<Object?, Object?>>('listen', {'lang': lang, 'prompt': prompt});
+    if (m == null) return ('unavailable', '');
+    return ((m['status'] as String?) ?? 'unavailable', (m['text'] as String?) ?? '');
+  }
+
   // ---- phone calendar ----
   /// Read / write calendar permission.
   Future<(PermState, PermState)> calendarPermission() async {

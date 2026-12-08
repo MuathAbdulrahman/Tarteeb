@@ -171,11 +171,25 @@ class _TasksScreenState extends State<TasksScreen> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        tooltip: tr.quickAdd,
-        onPressed: () => openQuickCapture(context),
-        icon: const Icon(Icons.add),
-        label: Text(tr.quickAdd),
+      floatingActionButton: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          FloatingActionButton.small(
+            heroTag: 'voice',
+            tooltip: tr.talk,
+            onPressed: () => openQuickCapture(context, listen: true),
+            child: const Icon(Icons.mic),
+          ),
+          const SizedBox(height: 12),
+          FloatingActionButton.extended(
+            heroTag: 'quick',
+            tooltip: tr.quickAdd,
+            onPressed: () => openQuickCapture(context),
+            icon: const Icon(Icons.add),
+            label: Text(tr.quickAdd),
+          ),
+        ],
       ),
       body: Column(
         children: [

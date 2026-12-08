@@ -20,7 +20,8 @@ import 'recurrence_sheet.dart';
 class QuickCaptureScreen extends StatefulWidget {
   final Day? initialDate;
   final String initialText;
-  const QuickCaptureScreen({super.key, this.initialDate, this.initialText = ''});
+  final bool autoListen;
+  const QuickCaptureScreen({super.key, this.initialDate, this.initialText = '', this.autoListen = false});
 
   @override
   State<QuickCaptureScreen> createState() => _QuickCaptureScreenState();
@@ -39,6 +40,7 @@ class _QuickCaptureScreenState extends State<QuickCaptureScreen> {
   SlotCheck? _check;
   bool _checkFailed = false;
   bool _busy = false;
+  bool _listening = false;
   int? _calendarId;
   int? _categoryId;
   String? _opId;
@@ -50,6 +52,26 @@ class _QuickCaptureScreenState extends State<QuickCaptureScreen> {
     super.initState();
     _reparse();
     _text.addListener(() => setState(_reparse));
+    if (widget.autoListen) WidgetsBinding.instance.addPostFrameCallback((_) => _listen());
+  }
+
+  /// Speech → text through the phone's recognizer, then the same parser and
+  /// the same confirmation as typed text. Nothing is saved without a tap.
+  Future<void> _listen() async {
+    if (_listening) return;
+    final app = AppScope.read(context);
+    setState(() => _listening = true);
+    final lang = app.settings.language == 'en' ? 'en-US' : 'ar-SA';
+    final (status, text) = await app.native.listen(lang: lang, prompt: tr.speakNow);
+    if (!mounted) return;
+    setState(() => _listening = false);
+    if (status == 'ok') {
+      _ov.clear();
+      _text.text = text.trim();
+      _text.selection = TextSelection.collapsed(offset: _text.text.length);
+    } else if (status == 'unavailable') {
+      showInfoSnack(context, tr.voiceUnavailable);
+    }
   }
 
   @override
@@ -352,7 +374,7 @@ class _QuickCaptureScreenState extends State<QuickCaptureScreen> {
                 children: [
                   TextField(
                     controller: _text,
-                    autofocus: widget.initialText.isEmpty,
+                    autofocus: widget.initialText.isEmpty && !widget.autoListen,
                     minLines: 2,
                     maxLines: 5,
                     textInputAction: TextInputAction.newline,
@@ -372,7 +394,18 @@ class _QuickCaptureScreenState extends State<QuickCaptureScreen> {
                           : null,
                     ),
                   ),
+                  const SizedBox(height: 10),
+                  Center(
+                    child: FilledButton.tonalIcon(
+                      onPressed: _listening ? null : _listen,
+                      style: FilledButton.styleFrom(minimumSize: const Size(160, 48)),
+                      icon: const Icon(Icons.mic),
+                      label: Text(hasText ? tr.speakAgain : tr.talk),
+                    ),
+                  ),
                   if (!hasText) ...[
+                    const SizedBox(height: 6),
+                    Text(tr.voiceNote, textAlign: TextAlign.center, style: TextStyle(color: p.textMuted, fontSize: 12, height: 1.4)),
                     const SizedBox(height: 14),
                     Text(tr.examples, style: TextStyle(color: p.textMuted, fontSize: 13)),
                     const SizedBox(height: 6),
@@ -673,8 +706,8 @@ class _QuickCaptureScreenState extends State<QuickCaptureScreen> {
 }
 
 /// Opens the quick capture screen.
-Future<void> openQuickCapture(BuildContext context, {Day? date, String text = ''}) {
+Future<void> openQuickCapture(BuildContext context, {Day? date, String text = '', bool listen = false}) {
   return Navigator.of(context).push(
-    MaterialPageRoute(builder: (_) => QuickCaptureScreen(initialDate: date, initialText: text)),
+    MaterialPageRoute(builder: (_) => QuickCaptureScreen(initialDate: date, initialText: text, autoListen: listen)),
   );
 }

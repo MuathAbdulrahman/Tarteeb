@@ -27,6 +27,7 @@ class MainActivity : FlutterActivity() {
         private const val REQ_CREATE_DOC = 7103
         private const val REQ_OPEN_DOC = 7104
         private const val REQ_CAL = 7105
+        private const val REQ_SPEECH = 7106
         private const val PERM_PREFS = "tarteeb_perm_asked"
         private const val MAX_DOC_BYTES = 30 * 1024 * 1024
 
@@ -49,6 +50,7 @@ class MainActivity : FlutterActivity() {
     private var pendingSms: MethodChannel.Result? = null
     private var pendingNotif: MethodChannel.Result? = null
     private var pendingCal: MethodChannel.Result? = null
+    private var pendingSpeech: MethodChannel.Result? = null
     private var pendingCreate: MethodChannel.Result? = null
     private var pendingCreateBytes: ByteArray? = null
     private var pendingOpen: MethodChannel.Result? = null
@@ -149,6 +151,17 @@ class MainActivity : FlutterActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         when (requestCode) {
+            REQ_SPEECH -> {
+                val r = pendingSpeech ?: return
+                pendingSpeech = null
+                val text = if (resultCode == Activity.RESULT_OK) {
+                    data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+                } else null
+                r.success(
+                    if (text.isNullOrBlank()) mapOf("status" to "cancelled")
+                    else mapOf("status" to "ok", "text" to text)
+                )
+            }
             REQ_CREATE_DOC -> {
                 val r = pendingCreate
                 val bytes = pendingCreateBytes
@@ -434,6 +447,33 @@ class MainActivity : FlutterActivity() {
                 io.execute {
                     val r = CryptoUtil.decrypt(env, pw)
                     main.post { result.success(r) }
+                }
+            }
+
+            "listen" -> {
+                // System speech recognition (the phone's own service). No audio
+                // permission is needed: the recognizer app records, not Tarteeb.
+                if (pendingSpeech != null) {
+                    result.success(mapOf("status" to "busy"))
+                    return
+                }
+                val lang = call.argument<String>("lang") ?: "ar-SA"
+                val i = Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                    .putExtra(
+                        android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                        android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
+                    )
+                    .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, lang)
+                    .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, lang)
+                    .putExtra(android.speech.RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+                    .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, call.argument<String>("prompt") ?: "")
+                pendingSpeech = result
+                try {
+                    @Suppress("DEPRECATION")
+                    startActivityForResult(i, REQ_SPEECH)
+                } catch (e: Exception) {
+                    pendingSpeech = null
+                    result.success(mapOf("status" to "unavailable"))
                 }
             }
 

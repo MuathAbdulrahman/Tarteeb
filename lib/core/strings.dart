@@ -466,6 +466,14 @@ class S {
           'Dinner Friday at 8 pm',
         ];
   String get understood => _t('فهمت:', 'I understood:');
+  String get talk => _t('تكلّم', 'Speak');
+  String get speakAgain => _t('تكلّم من جديد', 'Speak again');
+  String get speakNow => _t('قل موعدك أو مهمتك…', 'Say your appointment or task…');
+  String get voiceUnavailable => _t('ما لقيت خدمة التعرف على الصوت في الجوال. فعّل «الكتابة بالصوت» من Google أو اكتب الجملة.',
+      'No speech recognition service found. Enable Google voice typing, or type it.');
+  String get voiceNote => _t(
+      'الصوت يتحول لنص عن طريق خدمة الجوال نفسه (غالباً Google)، وقد تحتاج إنترنت إلا إذا نزّلت اللغة العربية للاستخدام بدون اتصال. ترتيب ما يسجّل صوتك ولا يحفظه، والكتابة تشتغل دائماً بدون إنترنت.',
+      "Speech is turned into text by the phone's own service (usually Google) and may need internet unless the offline language pack is installed. Tarteeb does not record or keep your voice; typing always works offline.");
   String get kindAppointment => _t('موعد', 'Appointment');
   String get kindTask => _t('مهمة', 'Task');
   String get allDay => _t('طوال اليوم', 'All day');
