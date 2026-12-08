@@ -66,3 +66,19 @@ Android version / phone model.
 - [ ] Restore a random/invalid file → error, nothing changed.
 - [ ] Delete financial data → transactions gone, tasks and habits intact.
 - [ ] Dark mode, English language, large system font: screens remain usable.
+
+## Quick add («فهمت») and phone calendar (build 5+)
+- [ ] Tasks tab → «إضافة سريعة»: type «اجتماع بكرة الساعة 10 صباح لمدة ساعة» → preview shows tomorrow 10:00–11:00.
+- [ ] «ذكرني أسدد الفاتورة الخميس» → type switches to مهمة; saving adds the task with Thursday's date.
+- [ ] «النادي كل سبت الساعة 6 مساء لمدة ساعتين إلى نهاية 2030» → repeat shows «كل السبت · حتى 31 ديسمبر 2030».
+- [ ] «اجتماع الساعة 3» → the «تقصد 3:00 ص؟» chip appears; tapping it switches the time.
+- [ ] «النادي كل سبت لا يتكرر في رمضان» → orange «ما فهمت» box; save is blocked until the box is ticked.
+- [ ] First appointment save asks for calendar permission, then asks which calendar (only writable ones listed).
+- [ ] Saved appointment appears in Google/Samsung Calendar with the right time and repetition.
+- [ ] Save the same appointment again → duplicate warning appears before anything is written.
+- [ ] Appointment overlapping an existing one → conflict warning; «فاهم» then «احفظ رغم ذلك» saves.
+- [ ] Calendar tab shows phone appointments (orange dot); tapping one → «عدّل أو ألغِ في التقويم» opens the calendar app's editor.
+- [ ] Edit/delete an event in the calendar app, return to Tarteeb → the change shows (Tarteeb never edits it itself).
+- [ ] Deny calendar permission → tasks, habits and expenses still work; calendar tab offers the button again.
+- [ ] Settings → تقويم الجوال: untick a calendar → its events disappear; change the destination calendar.
+- [ ] Airplane mode: quick add and saving to a phone (local or synced) calendar still work.
