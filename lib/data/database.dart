@@ -22,10 +22,16 @@ class AppDatabase {
     final main = await f.openDatabase(
       mainPath,
       options: OpenDatabaseOptions(
-        version: 1,
+        version: 2,
         singleInstance: !inMemory,
         onConfigure: (db) async => db.execute('PRAGMA foreign_keys = ON'),
-        onCreate: (db, v) async => _createMain(db),
+        onCreate: (db, v) async {
+          await _createMain(db);
+          await _createJournal(db);
+        },
+        onUpgrade: (db, from, to) async {
+          if (from < 2) await _createJournal(db);
+        },
       ),
     );
     final fin = await f.openDatabase(
@@ -132,6 +138,23 @@ class AppDatabase {
     b.execute('CREATE INDEX idx_updates_task ON task_updates(task_id)');
     b.execute('CREATE INDEX idx_activity_task ON task_activity(task_id)');
     await b.commit(noResult: true);
+  }
+
+  /// v2: journal of calendar writes, so an interrupted write is resolved by
+  /// reading the calendar instead of being sent again.
+  static Future<void> _createJournal(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS op_journal (
+        op_id TEXT PRIMARY KEY,
+        kind TEXT NOT NULL,
+        state TEXT NOT NULL,
+        calendar_id INTEGER,
+        title TEXT NOT NULL DEFAULT '',
+        start_at INTEGER,
+        event_id INTEGER,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      )''');
   }
 
   static Future<void> _createFin(Database db) async {

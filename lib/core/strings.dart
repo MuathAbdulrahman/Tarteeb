@@ -1,4 +1,7 @@
+import '../capture/capture_models.dart';
+import '../capture/recurrence.dart';
 import '../domain/finance_models.dart';
+import 'format.dart';
 import '../domain/habit_logic.dart';
 import '../domain/task_logic.dart';
 import '../domain/task_models.dart';
@@ -441,6 +444,174 @@ class S {
   String get rescanRecentHint => _t('يستعيد العمليات الفائتة دون تكرار', 'Recovers missed transactions without duplicates');
   String get rescanUnavailable => _t('فعّل معالجة الرسائل الجديدة أولاً', 'Enable new-message processing first');
   String get revokeHint => _t('لإلغاء الأذونات أو مراجعتها', 'To review or revoke permissions');
+
+
+  // ---- quick capture ----
+  String get quickAdd => _t('إضافة سريعة', 'Quick add');
+  String get quickAddHint => _t('اكتب مثل ما تتكلم… «اجتماع بكرة الساعة 10 الصبح لمدة ساعة»',
+      'Type it like you say it… "Meeting tomorrow at 10 am for an hour"');
+  String get detailedForm => _t('نموذج مفصّل', 'Detailed form');
+  String get examples => _t('أمثلة', 'Examples');
+  List<String> get captureExamples => isArabic
+      ? const [
+          'اجتماع بكرة الساعة 10 صباح لمدة ساعة',
+          'النادي كل سبت الساعة 6 مساء لمدة ساعتين',
+          'ذكرني أسدد فاتورة الكهرباء الخميس',
+          'عشاء الجمعة الساعة 8 مساء',
+        ]
+      : const [
+          'Meeting tomorrow at 10 am',
+          'Gym every Saturday at 6 pm for two hours',
+          'Remind me to pay the electricity bill Thursday',
+          'Dinner Friday at 8 pm',
+        ];
+  String get understood => _t('فهمت:', 'I understood:');
+  String get kindAppointment => _t('موعد', 'Appointment');
+  String get kindTask => _t('مهمة', 'Task');
+  String get allDay => _t('طوال اليوم', 'All day');
+  String get noTime => _t('بدون وقت', 'No time');
+  String get duration => _t('المدة', 'Duration');
+  String hoursN(int h) => isArabic ? (h == 1 ? 'ساعة' : (h == 2 ? 'ساعتين' : '$h ساعات')) : (h == 1 ? '1 hour' : '$h hours');
+  String minutesN(int m) => _t('$m دقيقة', '$m min');
+  String hoursMinutes(int h, int m) => isArabic ? '${hoursN(h)} و$m دقيقة' : '${h}h ${m}m';
+  String didYouMean(String v) => _t('تقصد $v؟', 'Did you mean $v?');
+  String get repeat => _t('التكرار', 'Repeat');
+  String get noRepeat => _t('لا يتكرر', 'Does not repeat');
+  String get repeatDaily => _t('يومياً', 'Daily');
+  String get repeatWeekly => _t('أسبوعياً', 'Weekly');
+  String get repeatBiweekly => _t('كل أسبوعين', 'Every 2 weeks');
+  String get repeatMonthly => _t('شهرياً', 'Monthly');
+  String get repeatYearly => _t('سنوياً', 'Yearly');
+  String get repeatEnds => _t('ينتهي', 'Ends');
+  String get endNever => _t('بدون نهاية', 'Never');
+  String get endOnDate => _t('في تاريخ', 'On a date');
+  String get endAfterCount => _t('بعد عدد مرات', 'After a number of times');
+  String untilDate(String d) => _t('حتى $d', 'Until $d');
+  String timesN(int n) => _t('$n مرات', '$n times');
+  String get repeats => _t('متكرر', 'Repeats');
+
+  String recurrenceText(RecurrenceSpec r) {
+    String base;
+    switch (r.freq) {
+      case RecurFreq.daily:
+        base = r.interval == 1 ? _t('كل يوم', 'Every day') : _t('كل ${r.interval} أيام', 'Every ${r.interval} days');
+        break;
+      case RecurFreq.weekly:
+        final days = <String>[];
+        for (var i = 0; i < 7; i++) {
+          if ((r.weekdayMask >> i) & 1 == 1) days.add(weekdayName(i));
+        }
+        final every = r.interval == 1
+            ? _t('كل أسبوع', 'Every week')
+            : (r.interval == 2 ? _t('كل أسبوعين', 'Every 2 weeks') : _t('كل ${r.interval} أسابيع', 'Every ${r.interval} weeks'));
+        if (days.isEmpty) {
+          base = every;
+        } else if (r.interval == 1) {
+          base = _t('كل ${days.join(listSeparator)}', 'Every ${days.join(listSeparator)}');
+        } else {
+          base = '$every: ${days.join(listSeparator)}';
+        }
+        break;
+      case RecurFreq.monthly:
+        base = r.interval == 1 ? _t('كل شهر', 'Every month') : _t('كل ${r.interval} شهور', 'Every ${r.interval} months');
+        break;
+      case RecurFreq.yearly:
+        base = _t('كل سنة', 'Every year');
+        break;
+    }
+    if (r.count != null) return '$base · ${timesN(r.count!)}';
+    if (r.until != null) return '$base · ${untilDate(formatDayShort(r.until!))}';
+    return base;
+  }
+
+  String captureNote(CaptureNote n) => switch (n) {
+        CaptureNote.ampmGuess => _t('ما حددت صباحاً أو مساءً.', 'AM or PM was not given.'),
+        CaptureNote.dayMonthGuess => _t('التاريخ يحتمل قراءتين.', 'The date can be read two ways.'),
+        CaptureNote.approxTime =>
+          _t('الوقت تقريبي (مرتبط بالصلاة أو جزء من اليوم) — عدّله إذا تبي وقت محدد.', 'The time is approximate — adjust it if needed.'),
+        CaptureNote.assumedWeekly =>
+          _t('ذكرت أكثر من يوم، فاعتبرته يتكرر كل أسبوع.', 'Several days were given, so it repeats weekly.'),
+        CaptureNote.assumedTomorrow =>
+          _t('الوقت فات اليوم، فحطيته بكرة.', 'That time has passed today, so it is set for tomorrow.'),
+        CaptureNote.defaultDuration => _t('ما ذكرت المدة، فحطيتها ساعة.', 'No length given: one hour.'),
+        CaptureNote.noTimeAllDay => _t('بدون وقت: بيتسجل طوال اليوم إلا إذا أضفت وقت.', 'No time: it will be all-day unless you add one.'),
+        CaptureNote.skipsSomeDates => _t('بعض الشهور أو السنوات ما فيها هذا اليوم، والتقويم بيتخطاها.',
+            'Some months or years do not have this day; the calendar skips them.'),
+        CaptureNote.pastDate => _t('التاريخ في الماضي.', 'The date is in the past.'),
+        CaptureNote.taskCannotRepeat =>
+          _t('المهام ما تتكرر حالياً — حوّلها لموعد إذا تبي التكرار.', 'Tasks cannot repeat yet — switch to an appointment to keep it.'),
+        CaptureNote.endWithoutRepeat =>
+          _t('فيه تاريخ نهاية بدون تكرار، فما طبّقته.', 'An end date was given without a repetition, so it was not applied.'),
+      };
+
+  String get notUnderstood => _t('ما فهمت هذا الجزء:', 'I did not understand this part:');
+  String get notUnderstoodHelp => _t('ما راح يُطبَّق، وبيبقى في العنوان. عدّل الجملة أو الحقول فوق، أو أكّد إنك تبي تحفظ بدونه.',
+      'It will not be applied and stays in the title. Rephrase, edit the fields above, or confirm saving without it.');
+  String get saveWithoutIt => _t('فاهم، احفظ بدون تطبيقه', 'Understood, save without applying it');
+  String get confirmUnparsedFirst => _t('أكّد الجزء اللي ما فهمته أول', 'Confirm the part I did not understand first');
+  String get taskCannotRepeatSave =>
+      _t('المهام ما تتكرر: احذف التكرار أو حوّلها لموعد', 'Tasks cannot repeat: remove the repetition or make it an appointment');
+  String get locationOptional => _t('المكان (اختياري)', 'Location (optional)');
+  String get locationLabel => _t('المكان', 'Location');
+  String get saveInCalendar => _t('يتحفظ في تقويم', 'Saved in calendar');
+  String get chooseCalendar => _t('اختر التقويم', 'Choose calendar');
+  String get chooseCalendarForNew => _t('وين أحفظ المواعيد الجديدة؟', 'Where should new appointments go?');
+  String get saveAppointment => _t('احفظ الموعد', 'Save appointment');
+  String get saveTask => _t('احفظ المهمة', 'Save task');
+  String get saveAnyway => _t('احفظ رغم ذلك', 'Save anyway');
+  String get openInCalendarApp => _t('افتح في تطبيق التقويم', 'Open in the calendar app');
+  String get looksDuplicate => _t('يبدو إن الموعد موجود مسبقاً:', 'This looks like an existing appointment:');
+  String conflictsWith(int n) => _t('يتعارض مع $n موعد:', 'Conflicts with $n appointment(s):');
+  String get conflictHelp => _t('غيّر الوقت فوق، أو اضغط «فاهم» ثم احفظ.', 'Change the time above, or tap "I understand" and save.');
+  String get iUnderstand => _t('فاهم', 'I understand');
+  String get conflictCheckFailed => _t('ما قدرت أشيّك على التعارضات الحين.', 'I could not check for conflicts right now.');
+  String get continueWithoutCheck => _t('كمّل بدون فحص', 'Continue without checking');
+  String eventSavedIn(String cal) => _t('انحفظ الموعد في $cal', 'Saved in $cal');
+  String get eventSavedUnverified => _t('انحفظ الموعد، بس ما قدرت أتأكد من كل تفاصيله — شيّك عليه في التقويم.',
+      'Saved, but I could not confirm every detail — please check it in your calendar.');
+  String get eventNotSaved => _t('ما انحفظ الموعد: التقويم رفض الحفظ.', 'Not saved: the calendar refused it.');
+  String get eventOutcomeUnknown => _t('ما أعرف إذا انحفظ الموعد. شيّك التقويم قبل ما تحفظ مرة ثانية؛ لو ضغطت حفظ بنفس التفاصيل بشيّك أول وما راح أكرره.',
+      'I could not tell whether it was saved. Check your calendar first; saving again with the same details checks before writing and will not duplicate it.');
+  String get taskSaved => _t('انحفظت المهمة', 'Task saved');
+  String get taskNotSaved => _t('ما انحفظت المهمة', 'The task was not saved');
+  String get untitled => _t('بدون عنوان', 'Untitled');
+
+  // ---- phone calendar ----
+  String get phoneCalendars => _t('تقويم الجوال', 'Phone calendar');
+  String get phoneCalendarsIntro => _t(
+      'ترتيب يعرض مواعيدك من تقويم جوالك ويضيف المواعيد الجديدة فيه. بياناتك تبقى في تقويمك وحسابك، وترتيب ما يرسلها لأي مكان.',
+      'Tarteeb shows appointments from your phone calendar and adds new ones there. Your data stays in your own calendar and account.');
+  String get calendarAccessExplain => _t('اسمح لترتيب بقراءة تقويم الجوال وإضافة مواعيد جديدة له.',
+      'Allow Tarteeb to read your phone calendar and add new appointments.');
+  String get calendarPermissionTitle => _t('إذن التقويم', 'Calendar permission');
+  String get calendarDeniedBody => _t('إذن التقويم مرفوض. فعّله من إعدادات التطبيق ← الأذونات ← التقويم. المهام والعادات تشتغل بدونه.',
+      'Calendar access is denied. Turn it on in App settings → Permissions → Calendar. Tasks and habits work without it.');
+  String get calendarDeniedShort => _t('ما تم منح إذن التقويم', 'Calendar access was not granted');
+  String get calendarNeeded => _t('حفظ المواعيد يحتاج إذن التقويم. تقدر تحفظها كمهمة بدلاً منه.',
+      'Saving appointments needs calendar access. You can save it as a task instead.');
+  String get allowCalendar => _t('اسمح بالوصول للتقويم', 'Allow calendar access');
+  String get showPhoneCalendar => _t('اعرض مواعيد تقويم الجوال', 'Show phone calendar appointments');
+  String get noCalendarsFound => _t('ما لقيت تقاويم في الجوال', 'No calendars found');
+  String get noCalendarsFoundBody => _t('أضف حساب (مثل Google) في إعدادات الجوال، أو فعّل تقويم الجهاز في تطبيق التقويم.',
+      'Add an account (such as Google) in phone settings, or enable a device calendar in your calendar app.');
+  String get showTheseCalendars => _t('التقاويم المعروضة', 'Calendars shown');
+  String get newAppointmentsGoTo => _t('المواعيد الجديدة تنحفظ في', 'New appointments are saved to');
+  String get chooseDefaultHint => _t('اختر تقويم عشان أقدر أحفظ المواعيد الجديدة. ما راح أختار عنك.',
+      'Choose a calendar so new appointments can be saved. I will not choose for you.');
+  String get noWritableCalendar => _t('ما فيه تقويم يقبل الإضافة. تقدر تفتح تطبيق التقويم وتضيف الموعد منه.',
+      'No calendar accepts new events. You can open the calendar app and add it there.');
+  String get readOnly => _t('للقراءة فقط', 'Read only');
+  String get calendarSafetyNote => _t('ترتيب ما يعدّل ولا يحذف أي موعد موجود بنفسه. التعديل والإلغاء يتم في تطبيق التقويم.',
+      'Tarteeb never changes or deletes an existing appointment itself. Editing and cancelling happen in your calendar app.');
+  String calendarsShownCount(int n) => _t('$n تقويم معروض', '$n shown');
+  String newGoesTo(String name) => _t('الجديد في $name', 'new → $name');
+  String get notConnected => _t('غير مربوط', 'Not connected');
+  String get labelPhoneEvent => _t('موعد', 'Appointment');
+  String get repeatingEventNote => _t('موعد متكرر', 'Repeating appointment');
+  String get editInCalendarNote => _t('للتعديل أو النقل أو الإلغاء، أفتح لك محرّر التقويم وتسويها أنت هناك.',
+      'To edit, move or cancel, the calendar editor opens and you make the change there.');
+  String get editOrCancelInCalendar => _t('عدّل أو ألغِ في التقويم', 'Edit or cancel in calendar');
+  String get noCalendarApp => _t('ما لقيت تطبيق تقويم يفتح هذا', 'No calendar app could open this');
 
   // ---- settings ----
   String get appearance => _t('المظهر', 'Appearance');

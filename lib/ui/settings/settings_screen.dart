@@ -13,6 +13,7 @@ import '../expenses/sms_import_screen.dart';
 import '../theme.dart';
 import 'categories_screen.dart';
 import 'merchant_rules_screen.dart';
+import 'phone_calendars_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -261,6 +262,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   ),
                 ],
+              ),
+            ),
+            header(tr.phoneCalendars),
+            AppCard(
+              padding: EdgeInsets.zero,
+              child: ListTile(
+                leading: const Icon(Icons.calendar_month_outlined),
+                title: Text(tr.phoneCalendars),
+                subtitle: Text(!app.calendarReady
+                    ? tr.notConnected
+                    : (app.defaultCalendar == null
+                        ? tr.calendarsShownCount(app.shownCalendars.length)
+                        : '${tr.calendarsShownCount(app.shownCalendars.length)} · ${tr.newGoesTo(app.defaultCalendar!.name)}')),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () =>
+                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PhoneCalendarsScreen())),
               ),
             ),
             header(tr.categoriesSection),

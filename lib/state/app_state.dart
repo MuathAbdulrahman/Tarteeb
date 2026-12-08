@@ -4,6 +4,8 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 
+import '../calendar/calendar_service.dart';
+import '../calendar/phone_calendar.dart';
 import '../core/day.dart';
 import '../core/format.dart';
 import '../core/money.dart';
@@ -44,6 +46,7 @@ class AppState extends ChangeNotifier {
   late final FinanceRepo finRepo = FinanceRepo(db.fin);
   late final SmsIngestService ingest = SmsIngestService(finRepo);
   late final BackupService backup = BackupService(db);
+  late final CalendarService calendarService = CalendarService(native, db.main);
 
   AppSettings settings = AppSettings();
   List<TaskCategory> taskCategories = [];
@@ -54,6 +57,14 @@ class AppState extends ChangeNotifier {
   List<MerchantRule> merchantRules = [];
   SmsPermissions smsPerms = const SmsPermissions(PermState.unavailable, PermState.unavailable);
   bool loaded = false;
+
+  // Phone calendar (read only, except creating new events).
+  PermState calRead = PermState.unavailable;
+  PermState calWrite = PermState.unavailable;
+  List<PhoneCalendar> calendars = [];
+  List<PhoneEvent> phoneEvents = [];
+  DayRange? _eventsRange;
+  bool eventsLoadFailed = false;
 
   StreamSubscription<void>? _smsSub;
   bool _processingQueue = false;
@@ -78,6 +89,8 @@ class AppState extends ChangeNotifier {
     await reloadAll();
     smsPerms = await native.smsPermissions();
     await native.setSmsProcessingEnabled(settings.smsNewMessages && smsPerms.canReceive);
+    await refreshCalendars();
+    if (calRead == PermState.granted) await calendarService.resolvePending();
     _smsSub = native.onSmsQueued.listen((_) => processSmsQueue());
     loaded = true;
     notifyListeners();
@@ -112,6 +125,8 @@ class AppState extends ChangeNotifier {
       // Permission revoked in system settings: stop processing.
       await native.setSmsProcessingEnabled(false);
     }
+    await refreshCalendars();
+    await reloadEvents();
     await processSmsQueue();
     await catchUpInbox();
     await syncReminders();
@@ -142,6 +157,117 @@ class AppState extends ChangeNotifier {
       habitBody: (h) => tr.habitReminderBody,
     );
     await native.syncReminders(specs);
+  }
+
+  // ---------------------------------------------------------------- phone calendar
+
+  bool get calendarReady => calRead == PermState.granted;
+
+  /// Calendars shown in Tarteeb: the person's choice, or the phone's visible ones.
+  List<PhoneCalendar> get shownCalendars {
+    final ids = settings.shownCalendarIds;
+    if (ids == null) return calendars.where((c) => c.visible).toList();
+    return calendars.where((c) => ids.contains(c.id)).toList();
+  }
+
+  List<PhoneCalendar> get writableCalendars => calendars.where((c) => c.writable).toList();
+
+  PhoneCalendar? calendarById(int id) {
+    for (final c in calendars) {
+      if (c.id == id) return c;
+    }
+    return null;
+  }
+
+  /// The destination for new appointments, only if the person chose one and
+  /// it still exists and is writable.
+  PhoneCalendar? get defaultCalendar {
+    final c = calendarById(settings.defaultCalendarId);
+    return (c != null && c.writable) ? c : null;
+  }
+
+  Future<void> refreshCalendars() async {
+    final (r, w) = await native.calendarPermission();
+    calRead = r;
+    calWrite = w;
+    if (r == PermState.granted) {
+      final l = await native.listCalendars();
+      calendars = l == null ? calendars : l.map(PhoneCalendar.fromMap).toList();
+    } else {
+      calendars = [];
+      phoneEvents = [];
+      _eventsRange = null;
+    }
+    notifyListeners();
+  }
+
+  Future<bool> requestCalendarAccess() async {
+    final (r, w) = await native.requestCalendarPermission();
+    calRead = r;
+    calWrite = w;
+    await refreshCalendars();
+    await reloadEvents();
+    return r == PermState.granted;
+  }
+
+  Future<void> setShownCalendars(Set<int>? ids) async {
+    settings.shownCalendarIds = ids;
+    await settingsRepo.save(settings);
+    await reloadEvents();
+  }
+
+  Future<void> setDefaultCalendar(int id) async {
+    settings.defaultCalendarId = id;
+    await settingsRepo.save(settings);
+    notifyListeners();
+  }
+
+  /// Loads events covering [range] (cached; widened to avoid reloads).
+  Future<void> ensureEvents(DayRange range) async {
+    final have = _eventsRange;
+    if (have != null && !range.start.isBefore(have.start) && !range.end.isAfter(have.end)) return;
+    await _loadEvents(DayRange(range.start.addDays(-7), range.end.addDays(42)));
+  }
+
+  Future<void> reloadEvents() async {
+    final r = _eventsRange ?? DayRange(Day.today().addDays(-7), Day.today().addDays(42));
+    await _loadEvents(r);
+  }
+
+  Future<void> _loadEvents(DayRange r) async {
+    if (!calendarReady) {
+      phoneEvents = [];
+      _eventsRange = null;
+      notifyListeners();
+      return;
+    }
+    final ids = shownCalendars.map((c) => c.id).toList();
+    final from = r.start.addDays(-1).startLocal.millisecondsSinceEpoch;
+    final to = r.end.addDays(1).endLocalExclusive.millisecondsSinceEpoch;
+    final l = await native.queryInstances(from, to, ids);
+    if (l == null) {
+      // Keep what we had; remember the range so a failing read is not retried in a loop.
+      eventsLoadFailed = true;
+      _eventsRange = r;
+    } else {
+      eventsLoadFailed = false;
+      phoneEvents = l.map(PhoneEvent.fromMap).toList();
+      _eventsRange = r;
+    }
+    notifyListeners();
+  }
+
+  /// Fresh read of busy events for conflict checks (not cached).
+  Future<List<PhoneEvent>?> eventsBetween(int from, int to, {int? alsoCalendar}) async {
+    final ids = {...shownCalendars.map((c) => c.id), if (alsoCalendar != null) alsoCalendar}.toList();
+    final l = await native.queryInstances(from, to, ids);
+    return l?.map(PhoneEvent.fromMap).toList();
+  }
+
+  Future<CreateResult> createEvent(NewEventPlan plan, String opId) async {
+    final r = await calendarService.create(plan, opId);
+    await reloadEvents();
+    return r;
   }
 
   // ---------------------------------------------------------------- tasks

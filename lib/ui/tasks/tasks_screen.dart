@@ -5,11 +5,11 @@ import '../../core/strings.dart';
 import '../../domain/task_logic.dart';
 import '../../domain/task_models.dart';
 import '../app_scope.dart';
+import '../capture/quick_capture_screen.dart';
 import '../common.dart';
 import '../settings/categories_screen.dart';
 import '../theme.dart';
 import 'task_card.dart';
-import 'task_editor_screen.dart';
 
 class TasksScreen extends StatefulWidget {
   const TasksScreen({super.key});
@@ -171,12 +171,11 @@ class _TasksScreenState extends State<TasksScreen> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton(
-        tooltip: tr.addTask,
-        onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-          builder: (_) => TaskEditorScreen(initialCategoryId: _filter.categoryId),
-        )),
-        child: const Icon(Icons.add),
+      floatingActionButton: FloatingActionButton.extended(
+        tooltip: tr.quickAdd,
+        onPressed: () => openQuickCapture(context),
+        icon: const Icon(Icons.add),
+        label: Text(tr.quickAdd),
       ),
       body: Column(
         children: [

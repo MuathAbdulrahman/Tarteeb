@@ -1,15 +1,16 @@
 import 'package:flutter/material.dart';
 
+import '../../calendar/phone_calendar.dart';
 import '../../core/day.dart';
 import '../../core/format.dart';
 import '../../core/strings.dart';
 import '../../domain/task_logic.dart';
 import '../app_scope.dart';
+import '../capture/quick_capture_screen.dart';
 import '../common.dart';
 import '../habits/habit_detail_screen.dart';
 import '../icons.dart';
 import '../tasks/task_card.dart';
-import '../tasks/task_editor_screen.dart';
 import '../theme.dart';
 import 'month_grid.dart';
 
@@ -47,14 +48,27 @@ class _CalendarScreenState extends State<CalendarScreen> {
       categoryId: _categoryId,
     );
     final entries = entriesForDay(_selected, app.tasks, app.habits, categoryId: _categoryId);
+    final gridRange = DayRange(gridStart, gridStart.addDays(41));
+    if (app.calendarReady) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => app.ensureEvents(gridRange));
+    }
+    final eventDays = <Day>{};
+    for (final e in app.phoneEvents) {
+      var d = e.startDay;
+      var guard = 0;
+      while (!d.isAfter(e.lastDay) && guard < 62) {
+        if (gridRange.contains(d)) eventDays.add(d);
+        d = d.addDays(1);
+        guard++;
+      }
+    }
+    final dayEvents = eventsOnDay(app.phoneEvents, _selected);
 
     return Scaffold(
       appBar: AppBar(title: Text(tr.tabCalendar)),
       floatingActionButton: FloatingActionButton(
         tooltip: tr.addTaskOnDay,
-        onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-          builder: (_) => TaskEditorScreen(initialDueDate: _selected, initialCategoryId: _categoryId),
-        )),
+        onPressed: () => openQuickCapture(context, date: _selected),
         child: const Icon(Icons.add),
       ),
       body: ListView(
@@ -157,6 +171,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                                   child: Row(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
+                                      if (eventDays.contains(d)) _dot(p.warning),
                                       if (m != null && m.due) _dot(p.accent),
                                       if (m != null && m.followUp) _dot(p.followUp),
                                       if (m != null && m.habitDone) _dot(p.success),
@@ -179,6 +194,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         _legend(p.accent, tr.labelDue, p),
                         _legend(p.followUp, tr.labelFollowUp, p),
                         _legend(p.success, tr.labelHabitDone, p),
+                        if (app.calendarReady) _legend(p.warning, tr.labelPhoneEvent, p),
                       ],
                     ),
                   ),
@@ -187,7 +203,20 @@ class _CalendarScreenState extends State<CalendarScreen> {
             ),
           ),
           SectionLabel(formatDayLong(_selected)),
-          if (entries.isEmpty)
+          if (!app.calendarReady)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              child: OutlinedButton.icon(
+                onPressed: () async {
+                  final ok = await app.requestCalendarAccess();
+                  if (!ok && context.mounted) showInfoSnack(context, tr.calendarDeniedShort);
+                },
+                icon: const Icon(Icons.calendar_month),
+                label: Text(tr.showPhoneCalendar),
+              ),
+            ),
+          for (final e in dayEvents) PhoneEventTile(event: e),
+          if (entries.isEmpty && dayEvents.isEmpty)
             EmptyState(icon: Icons.event_available, title: tr.nothingScheduled),
           for (final e in entries.tasks)
             TaskCard(
@@ -264,4 +293,93 @@ class _CalendarScreenState extends State<CalendarScreen> {
           Text(label, style: TextStyle(fontSize: 12, color: p.textMuted)),
         ],
       );
+}
+
+/// A phone calendar occurrence. Tapping opens details; changes are made in the
+/// calendar app's own editor, never by Tarteeb.
+class PhoneEventTile extends StatelessWidget {
+  final PhoneEvent event;
+  const PhoneEventTile({super.key, required this.event});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    final app = AppScope.of(context);
+    final cal = app.calendarById(event.calendarId);
+    final color = Color(((event.color != 0 ? event.color : (cal?.color ?? 0xFF3B7DD8)) & 0xFFFFFFFF) | 0xFF000000);
+    final time = event.allDay
+        ? tr.allDay
+        : '${formatTimeOf(DateTime.fromMillisecondsSinceEpoch(event.begin))} – ${formatTimeOf(DateTime.fromMillisecondsSinceEpoch(event.end))}';
+    return AppCard(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      onTap: () => showPhoneEventSheet(context, event),
+      child: Row(
+        children: [
+          Container(width: 4, height: 40, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(2))),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(isolate(event.title.isEmpty ? tr.untitled : event.title),
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: p.text)),
+                const SizedBox(height: 2),
+                Text(
+                  [time, if (cal != null) cal.name, if (event.recurring) tr.repeats].join(' · '),
+                  style: TextStyle(fontSize: 12, color: p.textMuted),
+                ),
+              ],
+            ),
+          ),
+          Icon(Icons.chevron_left, color: p.textMuted),
+        ],
+      ),
+    );
+  }
+}
+
+Future<void> showPhoneEventSheet(BuildContext context, PhoneEvent e) {
+  final app = AppScope.read(context);
+  final p = Palette.of(context);
+  final cal = app.calendarById(e.calendarId);
+  final when = e.allDay
+      ? formatDayLong(e.startDay)
+      : '${formatDayLong(e.startDay)} · ${formatTimeOf(DateTime.fromMillisecondsSinceEpoch(e.begin))} – ${formatTimeOf(DateTime.fromMillisecondsSinceEpoch(e.end))}';
+  return showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    builder: (ctx) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(isolate(e.title.isEmpty ? tr.untitled : e.title),
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: p.text)),
+            const SizedBox(height: 8),
+            Text(when, style: TextStyle(color: p.text)),
+            if (cal != null) Text(cal.name, style: TextStyle(color: p.textMuted)),
+            if (e.location.isNotEmpty) Text(isolate(e.location), style: TextStyle(color: p.textMuted)),
+            if (e.recurring) Text(tr.repeatingEventNote, style: TextStyle(color: p.textMuted, fontSize: 13)),
+            const SizedBox(height: 12),
+            Text(tr.editInCalendarNote, style: TextStyle(fontSize: 12, color: p.textMuted, height: 1.45)),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: () async {
+                  Navigator.pop(ctx);
+                  final ok = await app.native.openEvent(e.eventId, e.begin, e.end, edit: true);
+                  if (!ok && context.mounted) showInfoSnack(context, tr.noCalendarApp);
+                },
+                icon: const Icon(Icons.edit_calendar_outlined),
+                label: Text(tr.editOrCancelInCalendar),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }

@@ -328,6 +328,8 @@ final RegExp _tA = _re('(?<![\\d:/])(?:(?:ب?الساعة|at)\\s*)?(\\d{1,2}):(\
 final RegExp _tB = _re('(?<!$_W)ب?الساعة\\s*$_h$_frac(?:\\s*(?:في\\s+)?($_perAll)(?!$_W))?');
 final RegExp _tC = _re('(?<![$_wc:/.])$_h$_frac\\s*(?:في\\s+)?($_perAll)(?!$_W)');
 final RegExp _tD = _re('(?<![a-z])at\\s+(\\d{1,2})(?!\\d)(?::(\\d{2}))?(?:\\s*($_perAll)(?![a-z]))?');
+final RegExp _tRange = _re('(?<!$_W)(?:من|from|between|بين)\\s*(?:ب?الساعة\\s*)?$_h(?::(\\d{2}))?$_frac(?:\\s*($_perAll)(?!$_W))?'
+    '\\s*(?:الى|إلى|لين|لحد|حتى|ل|\\-|–|to|until|till|and|و)\\s*(?:ب?الساعة\\s*)?$_h(?::(\\d{2}))?$_frac(?:\\s*($_perAll)(?!$_W))?');
 final RegExp _rangeGap = _re('^\\s*(?:الى|إلى|لين|لحد|حتى|ل|\\-|–|to|until|till)\\s*\$');
 final RegExp _rangeFrom = _re('(?:من|from|between|بين)\\s*\$');
 final RegExp _prayerRe = _re('(?<!$_W)(بعد|قبل)\\s+(?:صلاة\\s+)?(الفجر|الظهر|العصر|المغرب|العشاء|العشا)(?!$_W)');
@@ -720,11 +722,11 @@ class CaptureParser {
 
     // 7. Times.
     final hits = <_TimeHit>[];
-    void addTime(RegExpMatch mm, String? hS, String? mmS, String? frac, String? per) {
+    _TimeHit? mkTime(int s0, int e0, String? hS, String? mmS, String? frac, String? per) {
       final h0 = _numOf(hS);
-      if (h0 == null || h0 > 24) return;
+      if (h0 == null || h0 > 24) return null;
       final minute = mmS == null ? 0 : int.parse(mmS);
-      if (minute > 59) return;
+      if (minute > 59) return null;
       var add = minute;
       var subtract = false;
       if (frac != null) {
@@ -741,19 +743,45 @@ class CaptureParser {
       final h = h0 == 24 ? 0 : h0;
       if (per != null) {
         final hh = h <= 12 ? _applyPeriod(h, _periodKind(per)) : h;
-        hits.add(_TimeHit(mm.start, mm.end, ((hh * 60 + add) % 1440 + 1440) % 1440, null, true));
-        return;
+        return _TimeHit(s0, e0, ((hh * 60 + add) % 1440 + 1440) % 1440, null, true);
       }
       if (h == 0 || h >= 12) {
-        hits.add(_TimeHit(mm.start, mm.end, ((h * 60 + add) % 1440 + 1440) % 1440, null, false));
-        return;
+        return _TimeHit(s0, e0, ((h * 60 + add) % 1440 + 1440) % 1440, null, false);
       }
       // 1..11 without صباحاً/مساءً: guess, keep the other reading.
       final effHour = subtract ? h - 1 : h;
       final guessPm = effHour >= 1 && effHour <= 6 || effHour == 0;
       final am = ((h * 60 + add) % 1440 + 1440) % 1440;
       final pm = (am + 720) % 1440;
-      hits.add(_TimeHit(mm.start, mm.end, guessPm ? pm : am, guessPm ? am : pm, false));
+      return _TimeHit(s0, e0, guessPm ? pm : am, guessPm ? am : pm, false);
+    }
+
+    void addTime(RegExpMatch mm, String? hS, String? mmS, String? frac, String? per) {
+      final t = mkTime(mm.start, mm.end, hS, mmS, frac, per);
+      if (t != null) hits.add(t);
+    }
+
+    // Start and end of a range; the start takes the end's half of the day
+    // when it was written without one ("من 6 إلى 8 مساء").
+    (int, int?, int, bool) rangeOf(_TimeHit a, _TimeHit b) {
+      var s = a.min;
+      int? altS = a.alt;
+      var hasP = a.hasPeriod;
+      var e = b.min;
+      if (!a.hasPeriod && b.hasPeriod) {
+        final sameHalf = (e >= 720) ? (a.min % 720) + 720 : a.min % 720;
+        s = sameHalf < e ? sameHalf : (sameHalf - 720 >= 0 ? sameHalf - 720 : sameHalf);
+        altS = null;
+        hasP = true;
+      }
+      if (!b.hasPeriod) {
+        final base = e % 720;
+        final cands = [base, base + 720, base + 1440];
+        e = cands.firstWhere((x) => x > s, orElse: () => base + 1440);
+      } else if (e <= s) {
+        e += 1440; // overnight
+      }
+      return (s, hasP ? null : (altS == null ? null : (s + 720) % 1440), e - s, hasP);
     }
 
     for (final mm in _tA.allMatches(m)) {
@@ -779,7 +807,23 @@ class CaptureParser {
     int? start;
     int? alt;
     var startHasPeriod = false;
-    if (picked.isNotEmpty) {
+    var rangeDone = false;
+    for (final mm in _tRange.allMatches(m)) {
+      if (!c.free(mm.start, mm.end)) continue;
+      final a = mkTime(mm.start, mm.end, mm.group(1), mm.group(2), mm.group(3), mm.group(4));
+      final b = mkTime(mm.start, mm.end, mm.group(5), mm.group(6), mm.group(7), mm.group(8));
+      if (a == null || b == null) continue;
+      final (rs, ra, rd, rp) = rangeOf(a, b);
+      if (rd <= 0 || rd > 24 * 60) continue;
+      start = rs;
+      alt = ra;
+      startHasPeriod = rp;
+      draft.durationMin = rd;
+      c.claim(mm.start, mm.end);
+      rangeDone = true;
+      break;
+    }
+    if (!rangeDone && picked.isNotEmpty) {
       final a = picked.first;
       start = a.min;
       alt = a.alt;
@@ -789,26 +833,11 @@ class CaptureParser {
       if (picked.length > 1) {
         final b = picked[1];
         if (_rangeGap.hasMatch(m.substring(a.e, b.s))) {
-          var s = a.min;
-          var e = b.min;
-          if (!a.hasPeriod && b.hasPeriod) {
-            // "من 6 إلى 8 مساء": the start takes the end's half of the day if it fits.
-            final sameHalf = (e >= 720) ? (a.min % 720) + 720 : a.min % 720;
-            s = sameHalf < e ? sameHalf : sameHalf - 720 >= 0 ? sameHalf - 720 : sameHalf;
-            alt = null;
-            startHasPeriod = true;
-          }
-          if (!b.hasPeriod) {
-            // Smallest end after the start.
-            final base = e % 720;
-            final cands = [base, base + 720, base + 1440];
-            e = cands.firstWhere((x) => x > s, orElse: () => base + 1440);
-          } else if (e <= s) {
-            e += 1440; // overnight
-          }
-          start = s;
-          alt = startHasPeriod ? null : (s + 720) % 1440;
-          draft.durationMin = e - s;
+          final (rs, ra, rd, rp) = rangeOf(a, b);
+          start = rs;
+          alt = ra;
+          startHasPeriod = rp;
+          draft.durationMin = rd;
           final fromM = _rangeFrom.firstMatch(m.substring(0, a.s));
           if (fromM != null) claimFrom = fromM.start;
           claimTo = b.e;

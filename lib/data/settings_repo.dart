@@ -15,6 +15,12 @@ class AppSettings {
   int firstLaunchAt;
   bool demoInserted;
 
+  /// Phone calendars shown in Tarteeb. Null = the ones the phone marks visible.
+  Set<int>? shownCalendarIds;
+
+  /// Calendar new appointments go to. 0 = not chosen yet (never assumed).
+  int defaultCalendarId;
+
   AppSettings({
     this.theme = ThemePref.system,
     this.language = 'ar',
@@ -26,6 +32,8 @@ class AppSettings {
     this.onboardingDone = false,
     this.firstLaunchAt = 0,
     this.demoInserted = false,
+    this.shownCalendarIds,
+    this.defaultCalendarId = 0,
   });
 
   Map<String, String> toKv() => {
@@ -39,6 +47,8 @@ class AppSettings {
         'onboarding_done': onboardingDone ? '1' : '0',
         'first_launch_at': '$firstLaunchAt',
         'demo_inserted': demoInserted ? '1' : '0',
+        'shown_calendars': shownCalendarIds == null ? '' : 'ids:${shownCalendarIds!.join(',')}',
+        'default_calendar': '$defaultCalendarId',
       };
 
   static AppSettings fromKv(Map<String, String> kv) {
@@ -54,11 +64,18 @@ class AppSettings {
       onboardingDone: b('onboarding_done', false),
       firstLaunchAt: int.tryParse(kv['first_launch_at'] ?? '') ?? 0,
       demoInserted: b('demo_inserted', false),
+      shownCalendarIds: _ids(kv['shown_calendars']),
+      defaultCalendarId: int.tryParse(kv['default_calendar'] ?? '') ?? 0,
     );
   }
 }
 
 int _weekStart(int v) => (v < 0 || v > 6) ? 0 : v;
+
+Set<int>? _ids(String? s) {
+  if (s == null || !s.startsWith('ids:')) return null;
+  return s.substring(4).split(',').map(int.tryParse).whereType<int>().toSet();
+}
 
 class SettingsRepo {
   final Database db;
