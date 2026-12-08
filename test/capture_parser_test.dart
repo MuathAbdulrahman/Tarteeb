@@ -279,4 +279,48 @@ void main() {
     expect(d.location, 'مطعم الشرفة');
     expect(d.title, 'عشاء');
   });
+
+  group('repeating reminders during the day', () {
+    test('احتاج تذكير بشرب الموية كل ساعه', () {
+      final d = p('احتاج تذكير بشرب الموية كل ساعه');
+      expect(d.kind, CaptureKind.reminder);
+      expect(d.title, 'شرب الموية');
+      expect(d.intervalMin, 60);
+      expect(d.startMin, 8 * 60);
+      expect(d.windowEndMin, 22 * 60);
+      expect(d.notes, contains(CaptureNote.defaultWindow));
+      expect(d.unparsed, isEmpty);
+    });
+
+    test('variants', () {
+      final a = p('ذكرني أشرب موية كل ساعتين من 9 الصبح إلى 9 بالليل');
+      expect(a.kind, CaptureKind.reminder);
+      expect(a.title, 'أشرب موية');
+      expect(a.intervalMin, 120);
+      expect(a.startMin, 9 * 60);
+      expect(a.windowEndMin, 21 * 60);
+      expect(a.notes, isNot(contains(CaptureNote.defaultWindow)));
+      expect(p('تمارين الرقبة كل 30 دقيقة').intervalMin, 30);
+      expect(p('stretch every 45 minutes').intervalMin, 45);
+      expect(p('drink water every hour').title, 'drink water');
+      expect(p('أبي منبه أقوم أتحرك كل نص ساعة').intervalMin, 30);
+    });
+
+    test('تذكير بكرة is still a date, not a prefix', () {
+      final d = p('تذكير بكرة الساعة 9 الصبح أتصل على البنك');
+      expect(d.kind, CaptureKind.task);
+      expect(d.date, const Day(2026, 12, 9));
+      expect(d.title, 'أتصل على البنك');
+    });
+
+    test('weekdays limit the days', () {
+      final d = p('موية كل ساعة الأحد والاثنين');
+      expect(d.kind, CaptureKind.reminder);
+      expect(d.recurrence!.weekdayMask, (1 << 0) | (1 << 1));
+    });
+
+    test('"كل يوم" is still a daily appointment', () {
+      expect(p('رياضة كل يوم الساعة 6 صباحا').kind, CaptureKind.event);
+    });
+  });
 }

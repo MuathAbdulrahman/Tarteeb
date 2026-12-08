@@ -15,6 +15,7 @@ import '../data/database.dart';
 import '../data/demo_data.dart';
 import '../data/finance_repo.dart';
 import '../data/habit_repo.dart';
+import '../data/interval_reminder_repo.dart';
 import '../data/settings_repo.dart';
 import '../data/task_repo.dart';
 import '../domain/finance_logic.dart';
@@ -43,6 +44,7 @@ class AppState extends ChangeNotifier {
   late final SettingsRepo settingsRepo = SettingsRepo(db.main);
   late final TaskRepo taskRepo = TaskRepo(db.main);
   late final HabitRepo habitRepo = HabitRepo(db.main);
+  late final IntervalReminderRepo intervalRepo = IntervalReminderRepo(db.main);
   late final FinanceRepo finRepo = FinanceRepo(db.fin);
   late final SmsIngestService ingest = SmsIngestService(finRepo);
   late final BackupService backup = BackupService(db);
@@ -52,6 +54,7 @@ class AppState extends ChangeNotifier {
   List<TaskCategory> taskCategories = [];
   List<TaskItem> tasks = [];
   List<HabitWithData> habits = [];
+  List<IntervalReminder> intervalReminders = [];
   List<FinTxn> txns = [];
   List<ExpenseCategory> expenseCategories = [];
   List<MerchantRule> merchantRules = [];
@@ -107,6 +110,7 @@ class AppState extends ChangeNotifier {
     taskCategories = await taskRepo.categories();
     tasks = await taskRepo.allTasks();
     habits = await habitRepo.all();
+    intervalReminders = await intervalRepo.all();
     await reloadFinance(notify: false);
     notifyListeners();
   }
@@ -155,8 +159,34 @@ class AppState extends ChangeNotifier {
       now: AppClock.now(),
       taskBody: (t) => t.dueDate == null ? tr.reminderTaskBody : tr.dueOn(formatDayShort(t.dueDate!)),
       habitBody: (h) => tr.habitReminderBody,
+      intervalReminders: intervalReminders,
+      intervalBody: (r) => tr.intervalReminderBody(r.intervalMin),
     );
     await native.syncReminders(specs);
+  }
+
+  // ---------------------------------------------------------------- repeating reminders
+
+  Future<IntervalReminder> addIntervalReminder(IntervalReminder r) async {
+    await intervalRepo.insert(r);
+    intervalReminders = await intervalRepo.all();
+    await syncReminders();
+    notifyListeners();
+    return r;
+  }
+
+  Future<void> setIntervalReminderEnabled(int id, bool enabled) async {
+    await intervalRepo.setEnabled(id, enabled);
+    intervalReminders = await intervalRepo.all();
+    await syncReminders();
+    notifyListeners();
+  }
+
+  Future<void> deleteIntervalReminder(int id) async {
+    await intervalRepo.delete(id);
+    intervalReminders = await intervalRepo.all();
+    await syncReminders();
+    notifyListeners();
   }
 
   // ---------------------------------------------------------------- phone calendar

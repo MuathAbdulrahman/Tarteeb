@@ -22,15 +22,17 @@ class AppDatabase {
     final main = await f.openDatabase(
       mainPath,
       options: OpenDatabaseOptions(
-        version: 2,
+        version: 3,
         singleInstance: !inMemory,
         onConfigure: (db) async => db.execute('PRAGMA foreign_keys = ON'),
         onCreate: (db, v) async {
           await _createMain(db);
           await _createJournal(db);
+          await _createIntervalReminders(db);
         },
         onUpgrade: (db, from, to) async {
           if (from < 2) await _createJournal(db);
+          if (from < 3) await _createIntervalReminders(db);
         },
       ),
     );
@@ -154,6 +156,21 @@ class AppDatabase {
         event_id INTEGER,
         created_at INTEGER NOT NULL,
         updated_at INTEGER NOT NULL
+      )''');
+  }
+
+  /// v3: reminders that repeat during the day ("ذكرني أشرب موية كل ساعة").
+  static Future<void> _createIntervalReminders(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS interval_reminders (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        title TEXT NOT NULL,
+        interval_min INTEGER NOT NULL,
+        start_min INTEGER NOT NULL,
+        end_min INTEGER NOT NULL,
+        weekday_mask INTEGER NOT NULL DEFAULT 127,
+        enabled INTEGER NOT NULL DEFAULT 1,
+        created_at INTEGER NOT NULL
       )''');
   }
 

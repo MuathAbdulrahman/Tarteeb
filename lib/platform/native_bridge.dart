@@ -46,10 +46,14 @@ class ReminderSpec {
   final String title;
   final String body;
 
-  /// 'once' (fires at [at]) or 'weekly' (fires at [minutes] on [weekdayMask] days).
+  /// 'once' (fires at [at]), 'weekly' (fires at [minutes] on [weekdayMask] days),
+  /// or 'interval' (every [intervalMinutes] from [minutes] to [endMinutes] on
+  /// [weekdayMask] days).
   final String kind;
   final int at;
   final int minutes;
+  final int endMinutes;
+  final int intervalMinutes;
   final int weekdayMask;
 
   /// Weekly reminders do not fire before this time (e.g. habit already done today).
@@ -62,6 +66,8 @@ class ReminderSpec {
     required this.kind,
     this.at = 0,
     this.minutes = 0,
+    this.endMinutes = 0,
+    this.intervalMinutes = 0,
     this.weekdayMask = 0,
     this.skipUntil = 0,
   });
@@ -73,6 +79,8 @@ class ReminderSpec {
         'kind': kind,
         'at': at,
         'minutes': minutes,
+        'end': endMinutes,
+        'interval': intervalMinutes,
         'mask': weekdayMask,
         'skipUntil': skipUntil,
       };

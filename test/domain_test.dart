@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tarteeb/core/day.dart';
 import 'package:tarteeb/core/money.dart';
+import 'package:tarteeb/data/interval_reminder_repo.dart';
 import 'package:tarteeb/domain/finance_logic.dart';
 import 'package:tarteeb/domain/finance_models.dart';
 import 'package:tarteeb/domain/habit_logic.dart';
@@ -344,5 +345,26 @@ void main() {
       expect(specs.single.kind, 'weekly');
       expect(specs.single.skipUntil, today.addDays(1).startLocal.millisecondsSinceEpoch);
     });
+  });
+
+  test('repeating reminders are planned; disabled ones are not', () {
+    final on = IntervalReminder(id: 4, title: 'water', intervalMin: 60, startMin: 480, endMin: 1320);
+    final off = IntervalReminder(id: 5, title: 'x', intervalMin: 60, startMin: 480, endMin: 1320, enabled: false);
+    expect(on.slots.length, 15);
+    final specs = planReminders(
+      tasks: [],
+      habits: [],
+      taskReminders: true,
+      habitReminders: true,
+      now: DateTime(2024, 10, 12, 10),
+      taskBody: (_) => '',
+      habitBody: (_) => '',
+      intervalReminders: [on, off],
+    );
+    expect(specs.length, 1);
+    expect(specs.single.kind, 'interval');
+    expect(specs.single.id, intervalReminderId(4));
+    expect(specs.single.intervalMinutes, 60);
+    expect(specs.single.endMinutes, 1320);
   });
 }

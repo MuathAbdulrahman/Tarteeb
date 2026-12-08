@@ -1,4 +1,5 @@
 import '../core/day.dart';
+import '../data/interval_reminder_repo.dart';
 import '../domain/habit_logic.dart';
 import '../domain/habit_models.dart';
 import '../domain/task_models.dart';
@@ -6,6 +7,7 @@ import '../platform/native_bridge.dart';
 
 int taskReminderId(int taskId) => taskId * 10 + 1;
 int habitReminderId(int habitId) => habitId * 10 + 2;
+int intervalReminderId(int id) => id * 10 + 3;
 
 /// Computes the complete set of reminders that should be scheduled. The native
 /// side replaces everything it had with this list, so cancelling (task done,
@@ -19,9 +21,24 @@ List<ReminderSpec> planReminders({
   required DateTime now,
   required String Function(TaskItem) taskBody,
   required String Function(Habit) habitBody,
+  List<IntervalReminder> intervalReminders = const [],
+  String Function(IntervalReminder)? intervalBody,
 }) {
   final out = <ReminderSpec>[];
   final nowMs = now.millisecondsSinceEpoch;
+  for (final r in intervalReminders) {
+    if (r.id == null || !r.enabled || r.intervalMin < 5 || r.endMin < r.startMin) continue;
+    out.add(ReminderSpec(
+      id: intervalReminderId(r.id!),
+      title: r.title,
+      body: intervalBody?.call(r) ?? '',
+      kind: 'interval',
+      minutes: r.startMin,
+      endMinutes: r.endMin,
+      intervalMinutes: r.intervalMin,
+      weekdayMask: r.weekdayMask,
+    ));
+  }
   if (taskReminders) {
     for (final t in tasks) {
       final at = t.reminderAt;

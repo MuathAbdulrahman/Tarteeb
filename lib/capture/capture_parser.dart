@@ -254,8 +254,13 @@ final String _h = '(\\d{1,2}(?!\\d)|(?:$_numw)(?!$_W))';
 const String _frac = '(\\s*و\\s*(?:نص|ربع|ثلث)(?!$_W)|\\s*الا\\s*(?:ربع|ثلث)(?!$_W)|\\s+and\\s+a\\s+half)?';
 
 final RegExp _taskCue = _re(
-    '^(?:ذكرني|ذكروني|فكرني|لا\\s+تنسى|لاتنسى|مهمة|remind\\s+me|reminder|todo|to\\s+do|task)(?!$_W)'
-    '(?:\\s*(?:ان|اني|انه|عن)(?!$_W)|\\s*ب(?=ال)|\\s+(?:to|that)(?![a-z]))?\\s*[:\\-]?\\s*');
+    '^(?:(?:ذكرني|ذكروني|فكرني|نبهني|لا\\s+تنسى|لاتنسى|مهمة|remind\\s+me|todo|to\\s+do|task)(?!$_W)'
+    '(?:\\s*(?:ان|اني|انه|عن)(?!$_W)|\\s*ب(?=ال)|\\s+(?:to|that)(?![a-z]))?'
+    '|(?:(?:احتاج|أبي|ابي|أبغى|ابغى|ابغي|أريد|اريد|ودي|i\\s+need\\s+a|i\\s+want\\s+a)\\s+)?(?:تذكير|منبه|reminder)(?!$_W)'
+    '(?:\\s*ب(?!كرة|كرا|عد)(?=[\u0621-\u064a])|\\s*(?:ان|عن|ل)(?!$_W)|\\s+(?:to|for|that)(?![a-z]))?)'
+    '\\s*[:\\-]?\\s*');
+final RegExp _everyInterval = _re('(?<!$_W)(?:كل|every)\\s+(?:(\\d+|$_numw)\\s*(ساعات|ساعة|دقيقة|دقايق|دقائق|hours?|minutes?|mins?)'
+    '|(ساعتين|ساعة|نص\\s*ساعة|ربع\\s*ساعة|hour|half\\s+an\\s+hour|other\\s+hour))(?!$_W)');
 
 final RegExp _untilPrefix = _re('(?<!$_W)(?:الى|إلى|حتى|لين|لحد|لغاية|until|till|through|ending)\\s+(?:يوم\\s+|تاريخ\\s+)?');
 final RegExp _countRe = _re('(?<!$_W)(?:لمدة\\s+|for\\s+)?(\\d+|$_numw)\\s*(?:مرات|times)(?!$_W)');
@@ -433,6 +438,31 @@ class CaptureParser {
       c.claim(0, cue.end);
       draft.kind = CaptureKind.task;
       draft.kindFromWords = true;
+    }
+
+    // 1b. Repeating during the day: "كل ساعة", "كل 30 دقيقة", "every 2 hours".
+    for (final mm in _everyInterval.allMatches(m)) {
+      if (!c.free(mm.start, mm.end)) continue;
+      int? minutes;
+      if (mm.group(3) != null) {
+        final w = mm.group(3)!;
+        minutes = w.contains('ساعتين') || w.contains('other')
+            ? 120
+            : w.contains('نص') || w.contains('half')
+                ? 30
+                : w.contains('ربع')
+                    ? 15
+                    : 60;
+      } else {
+        final n = _numOf(mm.group(1));
+        final unit = mm.group(2)!;
+        if (n != null) minutes = (unit.startsWith('ساع') || unit.startsWith('hour')) ? n * 60 : n;
+      }
+      if (minutes == null || minutes < 5 || minutes > 720) continue;
+      draft.intervalMin = minutes;
+      draft.kind = CaptureKind.reminder;
+      c.claim(mm.start, mm.end);
+      break;
     }
 
     // 2. Recurrence end: "إلى نهاية 2030", "حتى 31 ديسمبر", "10 مرات".
@@ -933,6 +963,38 @@ class CaptureParser {
     _leftover(c, draft);
 
     // 11. Kind, defaults and notes.
+    if (draft.intervalMin != null) {
+      // Repeating reminder: the time (or range) is the window of the day.
+      draft.kind = CaptureKind.reminder;
+      var from = start ?? 8 * 60;
+      int to;
+      if (start != null && draft.durationMin != null) {
+        to = start + draft.durationMin!;
+        if (to > 1439) to = 1439;
+      } else {
+        to = from < 22 * 60 ? 22 * 60 : 1439;
+        draft.notes.add(CaptureNote.defaultWindow);
+      }
+      if (to < from) from = to;
+      draft.startMin = from;
+      draft.windowEndMin = to;
+      draft.durationMin = null;
+      draft.altStartMin = null;
+      // Weekdays ("كل سبت وأحد كل ساعة") limit the days; anything else is daily.
+      draft.recurrence = (rec != null && rec!.freq == RecurFreq.weekly)
+          ? RecurrenceSpec(RecurFreq.weekly, weekdayMask: rec!.maskFor(today))
+          : null;
+      draft.date = null;
+      if (approx) draft.notes.add(CaptureNote.approxTime);
+      if (endSpan != null || spanEnd != null) {
+        // Ends are not supported for these reminders; report them.
+        if (endSpan != null) c.release(endSpan.s, endSpan.e);
+        if (spanEnd != null) c.release(spanEnd.s, spanEnd.e);
+        _leftover(c, draft..unparsed.clear());
+        draft.notes.add(CaptureNote.endWithoutRepeat);
+      }
+      return draft;
+    }
     if (!draft.kindFromWords) {
       draft.kind = (start != null || draft.durationMin != null || rec != null) ? CaptureKind.event : CaptureKind.task;
     }

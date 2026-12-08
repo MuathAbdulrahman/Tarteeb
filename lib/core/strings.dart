@@ -477,6 +477,30 @@ class S {
       "Speech is turned into text by the phone's own service (usually Google) and may need internet unless the offline language pack is installed. Tarteeb does not record or keep your voice; typing always works offline.");
   String get kindAppointment => _t('موعد', 'Appointment');
   String get kindTask => _t('مهمة', 'Task');
+  String get kindReminder => _t('تذكير', 'Reminder');
+  String get saveReminder => _t('احفظ التذكير', 'Save reminder');
+  String get remindEvery => _t('ذكّرني', 'Remind me');
+  String everyInterval(int m) {
+    if (m % 60 == 0) {
+      final h = m ~/ 60;
+      return isArabic ? (h == 1 ? 'كل ساعة' : (h == 2 ? 'كل ساعتين' : 'كل $h ساعات')) : (h == 1 ? 'Every hour' : 'Every $h hours');
+    }
+    if (m == 30) return _t('كل نص ساعة', 'Every 30 min');
+    if (m == 15) return _t('كل ربع ساعة', 'Every 15 min');
+    return _t('كل $m دقيقة', 'Every $m min');
+  }
+  String get fromTime => _t('من الساعة', 'From');
+  String get toTime => _t('إلى الساعة', 'Until');
+  String get everyDay => _t('كل يوم', 'Every day');
+  String timesPerDay(int n) => _t('$n مرات في اليوم', '$n times a day');
+  String get windowEndBeforeStart => _t('وقت النهاية قبل البداية', 'The end time is before the start');
+  String intervalSaved(String every, String from, String to) =>
+      _t('انضاف التذكير: $every من $from إلى $to', 'Reminder added: ${every.toLowerCase()}, $from–$to');
+  String get intervalSavedNoNotifications => _t('انضاف التذكير، بس الإشعارات مقفلة. فعّلها من الإعدادات ← التنبيهات عشان يوصلك.',
+      'Reminder added, but notifications are off. Turn them on in Settings → Notifications.');
+  String get repeatingReminders => _t('تذكيرات متكررة', 'Repeating reminders');
+  String get deleteReminderQ => _t('حذف التذكير؟', 'Delete reminder?');
+  String intervalReminderBody(int m) => _t('تذكيرك ${everyInterval(m)}', 'Your reminder (${everyInterval(m).toLowerCase()})');
   String get allDay => _t('طوال اليوم', 'All day');
   String get noTime => _t('بدون وقت', 'No time');
   String get duration => _t('المدة', 'Duration');
@@ -549,6 +573,8 @@ class S {
         CaptureNote.pastDate => _t('التاريخ في الماضي.', 'The date is in the past.'),
         CaptureNote.taskCannotRepeat =>
           _t('المهام ما تتكرر حالياً — حوّلها لموعد إذا تبي التكرار.', 'Tasks cannot repeat yet — switch to an appointment to keep it.'),
+        CaptureNote.defaultWindow =>
+          _t('ما حددت الساعات، فحطيته من 8 الصبح إلى 10 بالليل.', 'No hours given: 8:00 AM to 10:00 PM.'),
         CaptureNote.endWithoutRepeat =>
           _t('فيه تاريخ نهاية بدون تكرار، فما طبّقته.', 'An end date was given without a repetition, so it was not applied.'),
       };

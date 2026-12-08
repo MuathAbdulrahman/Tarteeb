@@ -85,6 +85,8 @@ object Reminders {
             o.put("kind", m["kind"] as? String ?: "once")
             o.put("at", (m["at"] as? Number)?.toLong() ?: 0L)
             o.put("minutes", (m["minutes"] as? Number)?.toInt() ?: 0)
+            o.put("end", (m["end"] as? Number)?.toInt() ?: 0)
+            o.put("interval", (m["interval"] as? Number)?.toInt() ?: 0)
             o.put("mask", (m["mask"] as? Number)?.toInt() ?: 0)
             o.put("skipUntil", (m["skipUntil"] as? Number)?.toLong() ?: 0L)
             arr.put(o)
@@ -133,6 +135,35 @@ object Reminders {
                 }
                 null
             }
+            "interval" -> {
+                // Every N minutes between two times of day, on the chosen weekdays.
+                val mask = o.optInt("mask")
+                val start = o.optInt("minutes")
+                val endM = o.optInt("end")
+                val step = o.optInt("interval")
+                if (mask == 0 || step < 5 || endM < start) return null
+                val from = maxOf(now + 1000L, o.optLong("skipUntil"))
+                val day = Calendar.getInstance()
+                day.timeInMillis = from
+                day.set(Calendar.HOUR_OF_DAY, 0)
+                day.set(Calendar.MINUTE, 0)
+                day.set(Calendar.SECOND, 0)
+                day.set(Calendar.MILLISECOND, 0)
+                for (d in 0..8) {
+                    val dowIndex = day.get(Calendar.DAY_OF_WEEK) - 1
+                    if ((mask shr dowIndex) and 1 == 1) {
+                        var m = start
+                        while (m <= endM) {
+                            val c = day.clone() as Calendar
+                            c.add(Calendar.MINUTE, m)
+                            if (c.timeInMillis >= from) return c.timeInMillis
+                            m += step
+                        }
+                    }
+                    day.add(Calendar.DAY_OF_MONTH, 1)
+                }
+                null
+            }
             else -> null
         }
     }
@@ -165,7 +196,7 @@ object Reminders {
     fun onFired(ctx: Context, id: Int) {
         val o = find(ctx, id) ?: return
         Notifications.show(ctx, id, o.optString("title"), o.optString("body"), Notifications.CHANNEL_REMINDERS)
-        if (o.optString("kind") == "weekly") {
+        if (o.optString("kind") != "once") {
             o.put("skipUntil", System.currentTimeMillis() + 60_000L)
             val arr = load(ctx)
             val keep = JSONArray()

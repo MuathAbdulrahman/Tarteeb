@@ -39,7 +39,7 @@ class _HabitsScreenState extends State<HabitsScreen> {
         onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HabitEditorScreen())),
         child: const Icon(Icons.add),
       ),
-      body: active.isEmpty && archived.isEmpty
+      body: active.isEmpty && archived.isEmpty && app.intervalReminders.isEmpty
           ? ListView(children: [
               EmptyState(icon: Icons.repeat, title: tr.noHabitsTitle, body: tr.noHabitsBody),
             ])
@@ -71,6 +71,34 @@ class _HabitsScreenState extends State<HabitsScreen> {
                     ),
                   ),
                 for (final h in active) _HabitTile(h: h),
+                if (app.intervalReminders.isNotEmpty) SectionLabel(tr.repeatingReminders),
+                for (final r in app.intervalReminders)
+                  AppCard(
+                    padding: const EdgeInsetsDirectional.fromSTEB(14, 4, 4, 4),
+                    child: Row(children: [
+                      Icon(Icons.notifications_active_outlined, color: r.enabled ? p.accent : p.textMuted),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(r.title, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: p.text)),
+                          Text(
+                            '${tr.everyInterval(r.intervalMin)} · ${formatMinutes(r.startMin)} – ${formatMinutes(r.endMin)}',
+                            style: TextStyle(fontSize: 12, color: p.textMuted),
+                          ),
+                        ]),
+                      ),
+                      Switch(value: r.enabled, onChanged: (v) => app.setIntervalReminderEnabled(r.id!, v)),
+                      IconButton(
+                        tooltip: tr.delete,
+                        icon: Icon(Icons.delete_outline, color: p.textMuted),
+                        onPressed: () async {
+                          final ok = await confirmDialog(context,
+                              title: tr.deleteReminderQ, body: r.title, confirmLabel: tr.delete, destructive: true);
+                          if (ok) await app.deleteIntervalReminder(r.id!);
+                        },
+                      ),
+                    ]),
+                  ),
                 if (archived.isNotEmpty)
                   SectionLabel(
                     tr.archivedCount(archived.length),

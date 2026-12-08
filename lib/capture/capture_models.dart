@@ -1,7 +1,9 @@
 import '../core/day.dart';
 import 'recurrence.dart';
 
-enum CaptureKind { event, task }
+/// event: phone calendar appointment. task: Tarteeb task.
+/// reminder: notification repeating during the day ("كل ساعة").
+enum CaptureKind { event, task, reminder }
 
 /// Things the parser assumed or could not decide. Each is shown to the person
 /// before saving.
@@ -38,6 +40,9 @@ enum CaptureNote {
 
   /// A recurrence end or count was given without a repetition.
   endWithoutRepeat,
+
+  /// Repeating reminder without hours: 8:00 to 22:00 assumed.
+  defaultWindow,
 }
 
 class CaptureDraft {
@@ -54,6 +59,11 @@ class CaptureDraft {
   Day? altDate;
   int? durationMin;
   RecurrenceSpec? recurrence;
+
+  /// Repeating reminder: minutes between notifications, and the last time of
+  /// day (the first is [startMin]).
+  int? intervalMin;
+  int? windowEndMin;
   String location;
 
   /// Parts of the text that look like instructions but were not applied.
@@ -70,6 +80,8 @@ class CaptureDraft {
     this.altDate,
     this.durationMin,
     this.recurrence,
+    this.intervalMin,
+    this.windowEndMin,
     this.location = '',
     List<String>? unparsed,
     Set<CaptureNote>? notes,
@@ -92,6 +104,8 @@ class CaptureDraft {
         altDate: altDate,
         durationMin: durationMin,
         recurrence: recurrence,
+        intervalMin: intervalMin,
+        windowEndMin: windowEndMin,
         location: location,
         unparsed: [...unparsed],
         notes: {...notes},

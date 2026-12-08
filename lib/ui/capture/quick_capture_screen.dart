@@ -8,6 +8,7 @@ import '../../capture/recurrence.dart';
 import '../../core/day.dart';
 import '../../core/format.dart';
 import '../../core/strings.dart';
+import '../../data/interval_reminder_repo.dart';
 import '../../domain/task_models.dart';
 import '../../platform/native_bridge.dart';
 import '../app_scope.dart';
@@ -129,6 +130,29 @@ class _QuickCaptureScreenState extends State<QuickCaptureScreen> {
       d.recurrence = _ov['rec'] as RecurrenceSpec?;
       d.notes.remove(CaptureNote.assumedWeekly);
     }
+    if (d.kind == CaptureKind.reminder) {
+      d.intervalMin ??= 60;
+      d.startMin ??= 8 * 60;
+      d.windowEndMin ??= 22 * 60;
+      if (_ov.containsKey('interval')) d.intervalMin = _ov['interval'] as int;
+      if (_ov.containsKey('wend')) {
+        d.windowEndMin = _ov['wend'] as int;
+        d.notes.remove(CaptureNote.defaultWindow);
+      }
+      if (_ov.containsKey('start')) d.notes.remove(CaptureNote.defaultWindow);
+      if (d.recurrence != null && d.recurrence!.freq != RecurFreq.weekly) d.recurrence = null;
+      d.notes.removeAll({
+        CaptureNote.noTimeAllDay,
+        CaptureNote.defaultDuration,
+        CaptureNote.taskCannotRepeat,
+        CaptureNote.pastDate,
+        CaptureNote.assumedTomorrow,
+        CaptureNote.skipsSomeDates,
+        CaptureNote.ampmGuess,
+      });
+      return d;
+    }
+    d.notes.remove(CaptureNote.defaultWindow);
     if (d.kind == CaptureKind.event) {
       d.date ??= today;
       if (d.recurrence != null) d.date = alignStart(d.recurrence!, d.date!);
@@ -234,6 +258,10 @@ class _QuickCaptureScreenState extends State<QuickCaptureScreen> {
       showInfoSnack(context, tr.confirmUnparsedFirst);
       return;
     }
+    if (d.kind == CaptureKind.reminder) {
+      await _saveReminder(d);
+      return;
+    }
     if (d.kind == CaptureKind.task) {
       if (d.recurrence != null) {
         showInfoSnack(context, tr.taskCannotRepeatSave);
@@ -327,6 +355,37 @@ class _QuickCaptureScreenState extends State<QuickCaptureScreen> {
     messenger.showSnackBar(SnackBar(content: Text(tr.taskSaved)));
   }
 
+  Future<void> _saveReminder(CaptureDraft d) async {
+    final app = AppScope.read(context);
+    if (d.windowEndMin! < d.startMin!) {
+      showInfoSnack(context, tr.windowEndBeforeStart);
+      return;
+    }
+    setState(() => _busy = true);
+    var perm = await app.native.notificationPermission();
+    if (perm == PermState.denied) perm = await app.native.requestNotificationPermission();
+    final r = await app.addIntervalReminder(IntervalReminder(
+      title: d.title.trim(),
+      intervalMin: d.intervalMin!,
+      startMin: d.startMin!,
+      endMin: d.windowEndMin!,
+      weekdayMask: d.recurrence?.weekdayMask ?? 0x7F,
+    ));
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (!app.intervalReminders.any((x) => x.id == r.id)) {
+      showInfoSnack(context, tr.taskNotSaved);
+      return;
+    }
+    final messenger = ScaffoldMessenger.of(context);
+    Navigator.of(context).pop();
+    messenger.showSnackBar(SnackBar(
+      content: Text(perm == PermState.granted || perm == PermState.unavailable
+          ? tr.intervalSaved(tr.everyInterval(r.intervalMin), formatMinutes(r.startMin), formatMinutes(r.endMin))
+          : tr.intervalSavedNoNotifications),
+    ));
+  }
+
   Future<void> _openInCalendarApp() async {
     final d = _d;
     final app = AppScope.read(context);
@@ -351,7 +410,9 @@ class _QuickCaptureScreenState extends State<QuickCaptureScreen> {
     if (_check != null && !_check!.clear && !_conflictAck) {
       saveLabel = tr.saveAnyway;
     } else {
-      saveLabel = isEvent ? tr.saveAppointment : tr.saveTask;
+      saveLabel = isEvent
+          ? tr.saveAppointment
+          : (d.kind == CaptureKind.reminder ? tr.saveReminder : tr.saveTask);
     }
 
     return Scaffold(
@@ -483,6 +544,8 @@ class _QuickCaptureScreenState extends State<QuickCaptureScreen> {
             segments: [
               ButtonSegment(value: CaptureKind.event, label: Text(tr.kindAppointment), icon: const Icon(Icons.event)),
               ButtonSegment(value: CaptureKind.task, label: Text(tr.kindTask), icon: const Icon(Icons.task_alt)),
+              ButtonSegment(
+                  value: CaptureKind.reminder, label: Text(tr.kindReminder), icon: const Icon(Icons.notifications_active_outlined)),
             ],
             selected: {d.kind},
             showSelectedIcon: false,
@@ -495,6 +558,7 @@ class _QuickCaptureScreenState extends State<QuickCaptureScreen> {
             style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
             decoration: InputDecoration(labelText: tr.taskTitle, isDense: true, border: const OutlineInputBorder()),
           ),
+          if (d.kind == CaptureKind.reminder) ..._reminderFields(d, p) else ...[
           FormRow(
             icon: Icons.event_outlined,
             label: tr.date,
@@ -581,9 +645,53 @@ class _QuickCaptureScreenState extends State<QuickCaptureScreen> {
                   ),
               ]),
             ),
+          ],
         ],
       ),
     );
+  }
+
+  List<Widget> _reminderFields(CaptureDraft d, Palette p) {
+    final slots = <int>[for (var m = d.startMin!; m <= d.windowEndMin!; m += d.intervalMin!) m];
+    return [
+      Padding(
+        padding: const EdgeInsetsDirectional.only(start: 4, top: 10, bottom: 4),
+        child: Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          Text(tr.remindEvery, style: TextStyle(color: p.textMuted, fontSize: 13)),
+          for (final m in {15, 30, 60, 120, 180, d.intervalMin!})
+            ChoiceChip(
+              label: Text(tr.everyInterval(m)),
+              selected: d.intervalMin == m,
+              onSelected: (_) => _set('interval', m),
+            ),
+        ]),
+      ),
+      FormRow(
+        icon: Icons.wb_sunny_outlined,
+        label: tr.fromTime,
+        value: formatMinutes(d.startMin!),
+        onTap: () async {
+          final x = await pickMinutes(context, initial: d.startMin);
+          if (x != null) _set('start', x);
+        },
+      ),
+      FormRow(
+        icon: Icons.nightlight_outlined,
+        label: tr.toTime,
+        value: formatMinutes(d.windowEndMin!),
+        onTap: () async {
+          final x = await pickMinutes(context, initial: d.windowEndMin);
+          if (x != null) _set('wend', x);
+        },
+      ),
+      Padding(
+        padding: const EdgeInsetsDirectional.only(start: 4, top: 2, bottom: 6),
+        child: Text(
+          '${d.recurrence == null ? tr.everyDay : tr.recurrenceText(d.recurrence!)} · ${tr.timesPerDay(slots.length)}',
+          style: TextStyle(color: p.textMuted, fontSize: 13),
+        ),
+      ),
+    ];
   }
 
   Widget _altChip(Palette p, String text, VoidCallback onTap) => Padding(
