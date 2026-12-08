@@ -1,8 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- SMS: only requested at runtime after the user opts in. -->
+    <!-- SMS-START: only requested at runtime after the user opts in.
+         CI also builds a variant without these lines (no Play Protect block). -->
     <uses-permission android:name="android.permission.READ_SMS" />
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
+    <!-- SMS-END -->
     <!-- Phone calendar: read events, create new ones (existing events are never changed in code). -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.WRITE_CALENDAR" />
@@ -41,6 +43,7 @@
             </intent-filter>
         </activity>
 
+        <!-- SMS-START -->
         <!-- Incoming SMS (allowed manifest broadcast). Only the system can send it. -->
         <receiver
             android:name=".SmsReceiver"
@@ -50,6 +53,7 @@
                 <action android:name="android.provider.Telephony.SMS_RECEIVED" />
             </intent-filter>
         </receiver>
+        <!-- SMS-END -->
 
         <receiver
             android:name=".ReminderReceiver"

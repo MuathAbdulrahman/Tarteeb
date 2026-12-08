@@ -68,6 +68,18 @@ jobs:
       - name: Name the APK
         run: cp build/app/outputs/flutter-apk/app-release.apk "tarteeb-${{ github.run_number }}.apk"
 
+      # Second APK without SMS permissions: installs without the Play Protect
+      # block. Same package and signature, so either can replace the other.
+      - name: Build variant without SMS
+        shell: bash
+        run: |
+          cp android/app/src/main/AndroidManifest.xml /tmp/manifest-full.xml
+          sed -i '/SMS-START/,/SMS-END/d' android/app/src/main/AndroidManifest.xml
+          if grep -q 'READ_SMS\|RECEIVE_SMS\|SmsReceiver' android/app/src/main/AndroidManifest.xml; then echo 'SMS still declared'; exit 1; fi
+          flutter build apk --release 2>&1 | tee ci-logs/build-nosms.txt
+          cp build/app/outputs/flutter-apk/app-release.apk "tarteeb-${{ github.run_number }}-no-sms.apk"
+          cp /tmp/manifest-full.xml android/app/src/main/AndroidManifest.xml
+
       - uses: actions/upload-artifact@v4
         with:
           name: tarteeb-apk-${{ github.run_number }}
@@ -82,7 +94,9 @@ jobs:
           files: tarteeb-*.apk
           body: |
             Tests: ${{ steps.tests.outcome }}
-            Install: open this page on your Android phone, download the APK and allow installing from this source.
+            tarteeb-N-no-sms.apk: everything except reading bank SMS. Installs normally (no Play Protect block).
+            tarteeb-N.apk: full version with SMS expenses. Play Protect blocks it unless scanning is paused during install.
+            Both use the same package and signature: installing one over the other keeps your data.
 
       - name: Report test result
         if: steps.tests.outcome == 'failure'

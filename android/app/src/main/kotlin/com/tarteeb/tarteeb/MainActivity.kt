@@ -93,8 +93,18 @@ class MainActivity : FlutterActivity() {
         return "denied"
     }
 
+    private fun declared(p: String): Boolean = try {
+        @Suppress("DEPRECATION")
+        packageManager.getPackageInfo(packageName, PackageManager.GET_PERMISSIONS)
+            .requestedPermissions?.contains(p) == true
+    } catch (e: Exception) {
+        false
+    }
+
     private fun smsStatus(): Map<String, String> {
-        if (!hasTelephony()) return mapOf("read" to "unavailable", "receive" to "unavailable")
+        if (!hasTelephony() || !declared(Manifest.permission.READ_SMS)) {
+            return mapOf("read" to "unavailable", "receive" to "unavailable")
+        }
         return mapOf(
             "read" to permState(Manifest.permission.READ_SMS),
             "receive" to permState(Manifest.permission.RECEIVE_SMS),

@@ -371,7 +371,8 @@ class S {
 
   // ---- SMS ----
   String get smsUnavailable =>
-      _t('قراءة الرسائل غير متاحة على هذا الجهاز. يمكنك إدخال العمليات يدوياً.', 'SMS reading is not available on this device. You can add transactions manually.');
+      _t('قراءة الرسائل غير متاحة في هذه النسخة أو هذا الجهاز. تقدر تضيف العمليات يدوياً، أو تثبّت النسخة الكاملة.',
+          'SMS reading is not available in this version or on this device. Add transactions manually, or install the full version.');
   String get smsActive => _t('تتم معالجة الرسائل المالية الجديدة على جهازك.', 'New financial messages are processed on your device.');
   String get smsOnboardTitle => _t('سجّل مصاريفك تلقائياً من رسائل البنك', 'Track spending from bank SMS');
   String get smsOnboardBody => _t(
