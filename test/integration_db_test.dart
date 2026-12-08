@@ -4,6 +4,9 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:tarteeb/calendar/calendar_service.dart';
+import 'package:tarteeb/calendar/phone_calendar.dart';
+import 'package:tarteeb/capture/capture_parser.dart';
 import 'package:tarteeb/core/day.dart';
 import 'package:tarteeb/data/backup_service.dart';
 import 'package:tarteeb/data/database.dart';
@@ -294,6 +297,95 @@ void main() {
       });
       expect(() => BackupService.parse(bad), throwsA(isA<BackupException>()));
       expect(app.tasks.single.title, 'existing');
+      await app.db.close();
+    });
+  });
+
+  group('phone calendar', () {
+    test('never assumes a destination calendar; read-only calendars are not offered', () async {
+      final native = FakeNativeBridge();
+      final app = await openApp(native);
+      expect(app.calendarReady, isTrue);
+      expect(app.defaultCalendar, isNull);
+      expect(app.writableCalendars.map((c) => c.id), [1]);
+      await app.setDefaultCalendar(2); // read-only: ignored as a destination
+      expect(app.defaultCalendar, isNull);
+      await app.db.close();
+    });
+
+    test('creates once, reads back, and shows the new event', () async {
+      final native = FakeNativeBridge();
+      final app = await openApp(native);
+      final d = parseCapture('اجتماع بكرة الساعة 10 صباح لمدة ساعة', now: AppClock.now());
+      final plan = planEvent(d, 1);
+      final op = CalendarService.newOpId();
+      final r = await app.createEvent(plan, op);
+      expect(r.outcome, CreateOutcome.saved);
+      expect(native.insertCalls, 1);
+      // Same operation again: answered from the journal, nothing written.
+      final again = await app.createEvent(plan, op);
+      expect(again.outcome, CreateOutcome.saved);
+      expect(native.insertCalls, 1);
+      await app.ensureEvents(DayRange(const Day(2024, 10, 13), const Day(2024, 10, 13)));
+      expect(eventsOnDay(app.phoneEvents, const Day(2024, 10, 13)).map((e) => e.title), ['اجتماع']);
+      // A second identical appointment is reported as a duplicate before saving.
+      final evs = await app.eventsBetween(plan.start - 1, plan.end + 1);
+      final check = checkSlots(plan.slots, plan.title, plan.allDay, evs!);
+      expect(check.duplicates, isNotEmpty);
+      await app.db.close();
+    });
+
+    test('a lost answer is resolved by reading the calendar, never by writing again', () async {
+      final native = FakeNativeBridge()..insertMode = 'lost';
+      final app = await openApp(native);
+      final plan = planEvent(parseCapture('موعد بكرة الساعة 4 مساء', now: AppClock.now()), 1);
+      final r = await app.createEvent(plan, 'op-lost');
+      expect(r.outcome, CreateOutcome.saved);
+      expect(native.events.length, 1);
+
+      final native2 = FakeNativeBridge()..insertMode = 'lostNotWritten';
+      final app2 = AppState(app.db, native2);
+      await app2.init(resume: false);
+      final plan2 = planEvent(parseCapture('موعد ثاني بكرة الساعة 5 مساء', now: AppClock.now()), 1);
+      final r2 = await app2.createEvent(plan2, 'op-unknown');
+      expect(r2.outcome, CreateOutcome.unknown);
+      native2.insertMode = 'ok';
+      final r3 = await app2.createEvent(plan2, 'op-unknown'); // the person taps save again
+      expect(r3.outcome, CreateOutcome.unknown);
+      expect(native2.insertCalls, 1, reason: 'an open outcome is never re-sent');
+      expect(native2.events, isEmpty);
+      await app.db.close();
+    });
+
+    test('a refused write is reported as failed', () async {
+      final native = FakeNativeBridge()..insertMode = 'fail';
+      final app = await openApp(native);
+      final plan = planEvent(parseCapture('موعد بكرة الساعة 4 مساء', now: AppClock.now()), 1);
+      expect((await app.createEvent(plan, 'op-f')).outcome, CreateOutcome.failed);
+      await app.db.close();
+    });
+
+    test('permission denied: no events, tasks still work', () async {
+      final native = FakeNativeBridge()..calPerm = (PermState.denied, PermState.denied);
+      final app = await openApp(native);
+      expect(app.calendarReady, isFalse);
+      expect(app.phoneEvents, isEmpty);
+      await app.addTask(TaskItem(title: 'still works', createdAt: 0, updatedAt: 0));
+      expect(app.tasks.single.title, 'still works');
+      await app.db.close();
+    });
+
+    test('upgrade from database v1 keeps tasks and adds the journal', () async {
+      final native = FakeNativeBridge();
+      var app = await openApp(native);
+      await app.addTask(TaskItem(title: 'from v1', createdAt: 0, updatedAt: 0));
+      await app.db.main.execute('DROP TABLE op_journal');
+      await app.db.main.setVersion(1);
+      await app.db.close();
+      app = await openApp(native);
+      expect(app.tasks.single.title, 'from v1');
+      final r = await app.createEvent(planEvent(parseCapture('موعد بكرة الساعة 4 مساء', now: AppClock.now()), 1), 'op-v2');
+      expect(r.outcome, CreateOutcome.saved);
       await app.db.close();
     });
   });
