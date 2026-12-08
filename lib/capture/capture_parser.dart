@@ -365,7 +365,7 @@ class CaptureParser {
   Day get today => Day.fromDateTime(now);
   int get nowMin => now.hour * 60 + now.minute;
 
-  _DateHit? _dateAt(_Ctx c, RegExpMatch mm, RegExp which) {
+  _DateHit? _dateAt(_Ctx c, Match mm, RegExp which) {
     final today = this.today;
     if (identical(which, _dIso)) {
       final d = _mk(int.parse(mm.group(1)!), int.parse(mm.group(2)!), int.parse(mm.group(3)!));

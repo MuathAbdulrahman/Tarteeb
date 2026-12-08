@@ -26,6 +26,7 @@ class MainActivity : FlutterActivity() {
         private const val REQ_NOTIF = 7102
         private const val REQ_CREATE_DOC = 7103
         private const val REQ_OPEN_DOC = 7104
+        private const val REQ_CAL = 7105
         private const val PERM_PREFS = "tarteeb_perm_asked"
         private const val MAX_DOC_BYTES = 30 * 1024 * 1024
 
@@ -47,6 +48,7 @@ class MainActivity : FlutterActivity() {
     private val main = Handler(Looper.getMainLooper())
     private var pendingSms: MethodChannel.Result? = null
     private var pendingNotif: MethodChannel.Result? = null
+    private var pendingCal: MethodChannel.Result? = null
     private var pendingCreate: MethodChannel.Result? = null
     private var pendingCreateBytes: ByteArray? = null
     private var pendingOpen: MethodChannel.Result? = null
@@ -97,6 +99,24 @@ class MainActivity : FlutterActivity() {
         )
     }
 
+    private fun calStatus(): Map<String, String> = mapOf(
+        "read" to permState(Manifest.permission.READ_CALENDAR),
+        "write" to permState(Manifest.permission.WRITE_CALENDAR),
+    )
+
+    private fun <T> onIo(result: MethodChannel.Result, work: () -> T) {
+        io.execute {
+            try {
+                val r = work()
+                main.post { result.success(r) }
+            } catch (e: SecurityException) {
+                main.post { result.error("permission", "calendar permission missing", null) }
+            } catch (e: Exception) {
+                main.post { result.error("failed", e.javaClass.simpleName, null) }
+            }
+        }
+    }
+
     private fun notifState(): String {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 33) {
@@ -111,6 +131,10 @@ class MainActivity : FlutterActivity() {
             REQ_SMS -> {
                 pendingSms?.success(smsStatus())
                 pendingSms = null
+            }
+            REQ_CAL -> {
+                pendingCal?.success(calStatus())
+                pendingCal = null
             }
             REQ_NOTIF -> {
                 pendingNotif?.success(notifState())
@@ -411,6 +435,67 @@ class MainActivity : FlutterActivity() {
                     val r = CryptoUtil.decrypt(env, pw)
                     main.post { result.success(r) }
                 }
+            }
+
+            "calendarPermission" -> result.success(calStatus())
+
+            "requestCalendarPermission" -> {
+                val perms = arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)
+                    .filter { !granted(it) }.toTypedArray()
+                if (perms.isEmpty() || Build.VERSION.SDK_INT < 23) {
+                    result.success(calStatus())
+                    return
+                }
+                if (pendingCal != null) {
+                    result.error("busy", "Permission request in progress", null)
+                    return
+                }
+                pendingCal = result
+                markAsked(perms)
+                requestPermissions(perms, REQ_CAL)
+            }
+
+            "listCalendars" -> onIo(result) { CalendarBridge.listCalendars(this) }
+
+            "queryInstances" -> {
+                val from = call.argument<Number>("from")?.toLong() ?: 0L
+                val to = call.argument<Number>("to")?.toLong() ?: 0L
+                val ids = (call.argument<List<Number>>("ids") ?: emptyList()).map { it.toLong() }
+                onIo(result) { CalendarBridge.queryInstances(this, from, to, ids) }
+            }
+
+            "insertEvent" -> {
+                val args = call.arguments as? Map<*, *>
+                if (args == null) {
+                    result.error("bad_args", "missing", null)
+                    return
+                }
+                onIo(result) { CalendarBridge.insertEvent(this, args) }
+            }
+
+            "readEvent" -> {
+                val id = call.argument<Number>("id")?.toLong() ?: 0L
+                onIo(result) { CalendarBridge.readEvent(this, id) }
+            }
+
+            "findEvents" -> {
+                val cal = call.argument<Number>("calendarId")?.toLong() ?: 0L
+                val title = call.argument<String>("title") ?: ""
+                val start = call.argument<Number>("start")?.toLong() ?: 0L
+                onIo(result) { CalendarBridge.findEvents(this, cal, title, start) }
+            }
+
+            "openEvent" -> {
+                val id = call.argument<Number>("id")?.toLong() ?: 0L
+                val begin = call.argument<Number>("begin")?.toLong() ?: 0L
+                val end = call.argument<Number>("end")?.toLong() ?: 0L
+                val edit = call.argument<Boolean>("edit") ?: true
+                result.success(CalendarBridge.openEvent(this, id, begin, end, edit))
+            }
+
+            "openInsertEditor" -> {
+                val args = call.arguments as? Map<*, *>
+                result.success(args != null && CalendarBridge.openInsertEditor(this, args))
             }
 
             else -> result.notImplemented()

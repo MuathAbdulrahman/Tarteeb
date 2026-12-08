@@ -165,6 +165,56 @@ class NativeBridge {
     await _call<void>('clearSmsQueue');
   }
 
+  // ---- phone calendar ----
+  /// Read / write calendar permission.
+  Future<(PermState, PermState)> calendarPermission() async {
+    final m = await _call<Map<Object?, Object?>>('calendarPermission');
+    if (m == null) return (PermState.unavailable, PermState.unavailable);
+    return (_perm(m['read']), _perm(m['write']));
+  }
+
+  Future<(PermState, PermState)> requestCalendarPermission() async {
+    final m = await _call<Map<Object?, Object?>>('requestCalendarPermission');
+    if (m == null) return (PermState.unavailable, PermState.unavailable);
+    return (_perm(m['read']), _perm(m['write']));
+  }
+
+  /// Null when the platform call failed (e.g. permission missing).
+  Future<List<Map<Object?, Object?>>?> listCalendars() async {
+    final l = await _call<List<Object?>>('listCalendars');
+    return l?.whereType<Map<Object?, Object?>>().toList();
+  }
+
+  Future<List<Map<Object?, Object?>>?> queryInstances(int from, int to, List<int> ids) async {
+    final l = await _call<List<Object?>>('queryInstances', {'from': from, 'to': to, 'ids': ids});
+    return l?.whereType<Map<Object?, Object?>>().toList();
+  }
+
+  /// Creates a new event. Returns the id; throws [PlatformException] on a
+  /// reported failure. Any other problem is rethrown so the caller can treat
+  /// the outcome as unknown.
+  Future<int?> insertEvent(Map<String, Object?> args) async {
+    try {
+      final r = await _ch.invokeMethod<Object?>('insertEvent', args);
+      return (r as num?)?.toInt();
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
+  Future<Map<Object?, Object?>?> readEvent(int id) async => _call<Map<Object?, Object?>>('readEvent', {'id': id});
+
+  Future<List<int>?> findEvents(int calendarId, String title, int start) async {
+    final l = await _call<List<Object?>>('findEvents', {'calendarId': calendarId, 'title': title, 'start': start});
+    return l?.whereType<num>().map((e) => e.toInt()).toList();
+  }
+
+  Future<bool> openEvent(int id, int begin, int end, {bool edit = true}) async =>
+      (await _call<bool>('openEvent', {'id': id, 'begin': begin, 'end': end, 'edit': edit})) ?? false;
+
+  Future<bool> openInsertEditor(Map<String, Object?> args) async =>
+      (await _call<bool>('openInsertEditor', args)) ?? false;
+
   // ---- notifications & reminders ----
   Future<PermState> notificationPermission() async => _perm(await _call<String>('notificationPermission'));
 
