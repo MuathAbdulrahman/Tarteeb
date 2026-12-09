@@ -70,7 +70,11 @@ void main() {
     expect(find.text(tr.nextLabel), findsOneWidget);
     expect(find.text(tr.conflictTag), findsWidgets);
     expect(find.textContaining('إجازة'), findsOneWidget);
-    expect(find.textContaining('غداء'), findsWidgets);
+    // Lunch is further down the agenda, after a free slot.
+    await tester.scrollUntilVisible(find.textContaining('غداء'), 300, scrollable: find.byType(Scrollable).first);
+    expect(find.textContaining(tr.freeTime), findsWidgets);
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 3000));
+    await tester.pump(const Duration(milliseconds: 300));
 
     for (final label in [tr.tomorrow, tr.thisWeek, tr.today]) {
       await tester.tap(find.text(label).first);
