@@ -38,11 +38,30 @@ class MainActivity : FlutterActivity() {
     private var pendingCreateBytes: ByteArray? = null
     private var pendingOpen: MethodChannel.Result? = null
 
+    private var channel: MethodChannel? = null
+
+    /** Widget button that opened the app ("listen", "capture", "myday"), until Dart takes it. */
+    private var pendingAction: String? = null
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val ch = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
+        channel = ch
         ch.setMethodCallHandler { call, result -> handle(call, result) }
         Notifications.ensureChannels(this)
+        pendingAction = intent?.getStringExtra(TodayWidget.EXTRA_ACTION)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val action = intent.getStringExtra(TodayWidget.EXTRA_ACTION) ?: return
+        val ch = channel
+        if (ch == null) {
+            pendingAction = action
+        } else {
+            ch.invokeMethod("launchAction", action)
+        }
     }
 
     override fun onDestroy() {
@@ -364,6 +383,19 @@ class MainActivity : FlutterActivity() {
             "openInsertEditor" -> {
                 val args = call.arguments as? Map<*, *>
                 result.success(args != null && CalendarBridge.openInsertEditor(this, args))
+            }
+
+            "takeLaunchAction" -> {
+                result.success(pendingAction)
+                pendingAction = null
+            }
+
+            "pushSnapshot" -> {
+                DaySummary.saveSnapshot(this, call.argument<String>("json") ?: "{}")
+                onIo(result) {
+                    TodayWidget.updateAll(this)
+                    true
+                }
             }
 
             else -> result.notImplemented()

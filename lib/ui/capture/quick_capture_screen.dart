@@ -4,6 +4,7 @@ import '../../calendar/calendar_service.dart';
 import '../../calendar/phone_calendar.dart';
 import '../../capture/capture_models.dart';
 import '../../capture/capture_parser.dart';
+import '../../capture/free_query.dart';
 import '../../capture/recurrence.dart';
 import '../../core/day.dart';
 import '../../core/format.dart';
@@ -45,6 +46,9 @@ class _QuickCaptureScreenState extends State<QuickCaptureScreen> {
   final _titleCtrl = TextEditingController();
   final _locationCtrl = TextEditingController();
   CaptureDraft _parsed = CaptureDraft();
+
+  /// Set when the text asks for free time («أبي ساعتين فاضية بكرة»).
+  FreeQuery? _free;
 
   /// Fields the person changed by hand. A present key wins over the parser.
   final Map<String, Object?> _ov = {};
@@ -97,6 +101,7 @@ class _QuickCaptureScreenState extends State<QuickCaptureScreen> {
 
   void _reparse() {
     _parsed = parseCapture(_text.text, now: AppClock.now());
+    _free = parseFreeQuery(_text.text, now: AppClock.now());
     if (widget.initialDate != null && _parsed.date == null && _parsed.recurrence == null && !_ov.containsKey('date')) {
       _parsed.date = widget.initialDate;
     }
@@ -190,12 +195,9 @@ class _QuickCaptureScreenState extends State<QuickCaptureScreen> {
       }
       d.notes.remove(CaptureNote.taskCannotRepeat);
     } else {
-      d.notes.removeAll({CaptureNote.noTimeAllDay, CaptureNote.defaultDuration});
-      if (d.recurrence != null) {
-        d.notes.add(CaptureNote.taskCannotRepeat);
-      } else {
-        d.notes.remove(CaptureNote.taskCannotRepeat);
-      }
+      d.notes.removeAll({CaptureNote.noTimeAllDay, CaptureNote.defaultDuration, CaptureNote.taskCannotRepeat});
+      // A repeating task needs a first due date.
+      if (d.recurrence != null) d.date = alignStart(d.recurrence!, d.date ?? today);
     }
     final rec = d.recurrence;
     d.notes.remove(CaptureNote.skipsSomeDates);
@@ -286,10 +288,6 @@ class _QuickCaptureScreenState extends State<QuickCaptureScreen> {
       return;
     }
     if (d.kind == CaptureKind.task) {
-      if (d.recurrence != null) {
-        showInfoSnack(context, tr.taskCannotRepeatSave);
-        return;
-      }
       await _saveTask(d);
       return;
     }
@@ -363,6 +361,7 @@ class _QuickCaptureScreenState extends State<QuickCaptureScreen> {
       notes: d.location.isEmpty ? '' : '${tr.locationLabel}: ${d.location}',
       dueDate: d.date,
       dueMinutes: d.date == null ? null : d.startMin,
+      repeat: d.date == null ? null : d.recurrence,
       createdAt: now,
       updatedAt: now,
     ));
@@ -498,7 +497,14 @@ class _QuickCaptureScreenState extends State<QuickCaptureScreen> {
                         ActionChip(label: Text(e), onPressed: () => _text.text = e),
                     ]),
                   ],
-                  if (hasText) ...[
+                  if (!hasText && widget.initialStart != null) ...[
+                    const SizedBox(height: 10),
+                    _prefillBanner(p),
+                  ],
+                  if (hasText && _free != null) ...[
+                    const SizedBox(height: 14),
+                    _freeCard(_free!, p),
+                  ] else if (hasText) ...[
                     const SizedBox(height: 14),
                     _understoodCard(d, p, cal),
                     ..._notesAndWarnings(d, p),
@@ -506,7 +512,7 @@ class _QuickCaptureScreenState extends State<QuickCaptureScreen> {
                 ],
               ),
             ),
-            if (hasText)
+            if (hasText && _free == null)
               Container(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                 decoration: BoxDecoration(color: p.card, border: Border(top: BorderSide(color: p.cardBorder))),
@@ -535,6 +541,75 @@ class _QuickCaptureScreenState extends State<QuickCaptureScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _prefillBanner(Palette p) {
+    final day = widget.initialDate ?? Day.today();
+    final when = '${formatDayRelative(day)} · ${formatMinutes(widget.initialStart!)}';
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: p.successSoft, borderRadius: BorderRadius.circular(12)),
+      child: Row(children: [
+        Icon(Icons.event_available, color: p.success),
+        const SizedBox(width: 10),
+        Expanded(child: Text(tr.slotPrefill(when), style: TextStyle(color: p.text, fontWeight: FontWeight.w600))),
+      ]),
+    );
+  }
+
+  /// Answers a free-time question from the phone calendar.
+  Widget _freeCard(FreeQuery q, Palette p) {
+    final app = AppScope.of(context);
+    final now = AppClock.now();
+    final today = Day.fromDateTime(now);
+    if (!app.calendarReady) {
+      return Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(color: p.card, borderRadius: BorderRadius.circular(14), border: Border.all(color: p.cardBorder)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(tr.freeQueryNeedsCalendar, style: TextStyle(color: p.text)),
+          const SizedBox(height: 8),
+          FilledButton(onPressed: () => app.requestCalendarAccess(), child: Text(tr.connect)),
+        ]),
+      );
+    }
+    final range = DayRange(q.from, q.from.addDays(q.days - 1));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) app.ensureEvents(range);
+    });
+    final slots = findFreeSlots(q, app.phoneEvents,
+        now: now, availStart: app.settings.availStart, availEnd: app.settings.availEnd);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+      decoration: BoxDecoration(color: p.card, borderRadius: BorderRadius.circular(14), border: Border.all(color: p.cardBorder)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Icon(Icons.search, color: p.success),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(tr.freeQueryTitle(q.minMinutes),
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: p.text)),
+          ),
+        ]),
+        const SizedBox(height: 4),
+        Text(slots.isEmpty ? tr.noFreeSlots : tr.freeQueryHint, style: TextStyle(fontSize: 12, color: p.textMuted)),
+        const SizedBox(height: 6),
+        for (final s in slots)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(Icons.add_circle_outline, color: p.success),
+            title: Text('${formatDayRelative(s.day, today: today)} · ${formatMinutes(s.start)} – ${formatMinutes(s.end % 1440)}'),
+            subtitle: Text(tr.durationText(s.length)),
+            onTap: () => Navigator.of(context).pushReplacement(MaterialPageRoute(
+              builder: (_) => QuickCaptureScreen(
+                initialDate: s.day,
+                initialStart: s.start,
+                initialDuration: q.minMinutes,
+              ),
+            )),
+          ),
+      ]),
     );
   }
 

@@ -10,6 +10,7 @@ import android.os.Build
 
 object Notifications {
     const val CHANNEL_REMINDERS = "reminders"
+    const val CHANNEL_BRIEFING = "briefing"
 
     fun ensureChannels(ctx: Context) {
         if (Build.VERSION.SDK_INT < 26) return
@@ -20,6 +21,13 @@ object Notifications {
                 CHANNEL_REMINDERS,
                 if (ar) "التذكيرات" else "Reminders",
                 NotificationManager.IMPORTANCE_HIGH
+            )
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(
+                CHANNEL_BRIEFING,
+                if (ar) "ملخص الصبح والمسا" else "Morning and evening summary",
+                NotificationManager.IMPORTANCE_DEFAULT
             )
         )
         // Old 'transactions' channel from earlier versions is removed if present.

@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../../capture/recurrence.dart';
 import '../../core/day.dart';
 import '../../core/format.dart';
 import '../../core/strings.dart';
 import '../../domain/task_models.dart';
 import '../app_scope.dart';
 import '../common.dart';
+import '../capture/recurrence_sheet.dart';
 import '../theme.dart';
 
 class _SubDraft {
@@ -191,6 +193,7 @@ class _TaskEditorScreenState extends State<TaskEditorScreen> {
               onClear: () => setState(() {
                 _draft.dueDate = null;
                 _draft.dueMinutes = null;
+                _draft.repeat = null;
               }),
             ),
             if (_draft.dueDate != null)
@@ -203,6 +206,21 @@ class _TaskEditorScreenState extends State<TaskEditorScreen> {
                   if (m != null) setState(() => _draft.dueMinutes = m);
                 },
                 onClear: () => setState(() => _draft.dueMinutes = null),
+              ),
+            if (_draft.dueDate != null)
+              FormRow(
+                icon: Icons.repeat,
+                label: tr.repeatLabel,
+                value: _draft.repeat == null ? null : tr.recurrenceText(_draft.repeat!),
+                onTap: () async {
+                  final r = await showRecurrenceSheet(context, _draft.repeat, _draft.dueDate!);
+                  if (r == null) return;
+                  setState(() {
+                    _draft.repeat = r.spec;
+                    if (r.spec != null) _draft.dueDate = alignStart(r.spec!, _draft.dueDate!);
+                  });
+                },
+                onClear: () => setState(() => _draft.repeat = null),
               ),
             FormRow(
               icon: Icons.notifications_none,

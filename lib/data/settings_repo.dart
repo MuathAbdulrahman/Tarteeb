@@ -23,6 +23,12 @@ class AppSettings {
   int availStart;
   int availEnd;
 
+  /// Morning summary of today / evening summary of tomorrow.
+  bool briefMorning;
+  int briefMorningMin;
+  bool briefEvening;
+  int briefEveningMin;
+
   AppSettings({
     this.theme = ThemePref.system,
     this.language = 'ar',
@@ -36,6 +42,10 @@ class AppSettings {
     this.defaultCalendarId = 0,
     this.availStart = 8 * 60,
     this.availEnd = 22 * 60,
+    this.briefMorning = true,
+    this.briefMorningMin = 7 * 60 + 30,
+    this.briefEvening = true,
+    this.briefEveningMin = 21 * 60 + 30,
   });
 
   Map<String, String> toKv() => {
@@ -51,6 +61,10 @@ class AppSettings {
         'default_calendar': '$defaultCalendarId',
         'avail_start': '$availStart',
         'avail_end': '$availEnd',
+        'brief_morning': briefMorning ? '1' : '0',
+        'brief_morning_min': '$briefMorningMin',
+        'brief_evening': briefEvening ? '1' : '0',
+        'brief_evening_min': '$briefEveningMin',
       };
 
   static AppSettings fromKv(Map<String, String> kv) {
@@ -68,6 +82,10 @@ class AppSettings {
       defaultCalendarId: int.tryParse(kv['default_calendar'] ?? '') ?? 0,
       availStart: _mins(kv['avail_start'], 8 * 60),
       availEnd: _mins(kv['avail_end'], 22 * 60),
+      briefMorning: b('brief_morning', true),
+      briefMorningMin: _mins(kv['brief_morning_min'], 7 * 60 + 30) % 1440,
+      briefEvening: b('brief_evening', true),
+      briefEveningMin: _mins(kv['brief_evening_min'], 21 * 60 + 30) % 1440,
     );
   }
 }

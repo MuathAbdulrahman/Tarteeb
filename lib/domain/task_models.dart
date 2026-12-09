@@ -1,3 +1,4 @@
+import '../capture/recurrence.dart';
 import '../core/day.dart';
 
 enum TaskPriority { normal, medium, high }
@@ -100,6 +101,13 @@ class TaskItem {
   bool isDemo;
   List<Subtask> subtasks;
 
+  /// Repeating task: when completed, the next one is created with the next
+  /// due date. Requires [dueDate].
+  RecurrenceSpec? repeat;
+
+  /// Shared by all tasks of one repeating series (the first task's id).
+  int? seriesId;
+
   TaskItem({
     this.id,
     required this.title,
@@ -119,6 +127,8 @@ class TaskItem {
     this.completedAt,
     this.isDemo = false,
     List<Subtask>? subtasks,
+    this.repeat,
+    this.seriesId,
   }) : subtasks = subtasks ?? [];
 
   bool get isCompleted => status == TaskStatus.completed;
@@ -143,6 +153,8 @@ class TaskItem {
         'updated_at': updatedAt,
         'completed_at': completedAt,
         'is_demo': isDemo ? 1 : 0,
+        'repeat': repeat == null ? null : encodeRecurrence(repeat!),
+        'series_id': seriesId,
       };
 
   factory TaskItem.fromMap(Map<String, Object?> m) => TaskItem(
@@ -164,6 +176,8 @@ class TaskItem {
         updatedAt: m['updated_at'] as int,
         completedAt: m['completed_at'] as int?,
         isDemo: ((m['is_demo'] as int?) ?? 0) == 1,
+        repeat: decodeRecurrence(m['repeat'] as String?),
+        seriesId: m['series_id'] as int?,
       );
 
   TaskItem copy() => TaskItem(
@@ -185,6 +199,8 @@ class TaskItem {
         completedAt: completedAt,
         isDemo: isDemo,
         subtasks: subtasks.map((s) => s.copy()).toList(),
+        repeat: repeat,
+        seriesId: seriesId,
       );
 }
 

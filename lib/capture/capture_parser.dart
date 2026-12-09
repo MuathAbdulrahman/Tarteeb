@@ -1033,8 +1033,6 @@ class CaptureParser {
         draft.notes.add(CaptureNote.defaultDuration);
       }
       if (draft.startMin == null) draft.notes.add(CaptureNote.noTimeAllDay);
-    } else if (rec != null) {
-      draft.notes.add(CaptureNote.taskCannotRepeat);
     }
     if (draft.date != null && draft.date!.isBefore(today)) draft.notes.add(CaptureNote.pastDate);
     return draft;

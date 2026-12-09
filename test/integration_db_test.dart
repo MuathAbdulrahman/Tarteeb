@@ -7,6 +7,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:tarteeb/calendar/calendar_service.dart';
 import 'package:tarteeb/calendar/phone_calendar.dart';
 import 'package:tarteeb/capture/capture_parser.dart';
+import 'package:tarteeb/capture/recurrence.dart';
 import 'package:tarteeb/core/day.dart';
 import 'package:tarteeb/data/backup_service.dart';
 import 'package:tarteeb/data/database.dart';
@@ -60,12 +61,13 @@ void main() {
         Subtask(taskId: 0, title: 'write summary', sortOrder: 1),
       ],
     ));
-    expect(native.reminders.length, 1);
+    expect(native.reminders.where((r) => r.brief.isEmpty).length, 1);
+    expect(native.reminders.where((r) => r.brief.isNotEmpty).length, 2, reason: 'morning and evening summaries');
 
     final loaded = app.taskById(t.id!)!;
     await app.setSubtaskDone(loaded, loaded.subtasks.first, true);
     await app.setTaskCompleted(app.taskById(t.id!)!, true, completeSubtasks: true);
-    expect(native.reminders, isEmpty, reason: 'completing cancels the reminder');
+    expect(native.reminders.where((r) => r.brief.isEmpty), isEmpty, reason: 'completing cancels the reminder');
     await app.addTaskUpdate(t.id!, 'Sent to manager');
     await app.addTaskUpdate(t.id!, 'Manager replied');
     await app.db.close();
@@ -122,6 +124,47 @@ void main() {
     await app.toggleHabitDay(h, const Day(2024, 10, 11));
     expect(app.habits.single.completions, {const Day(2024, 10, 10)});
     await app.db.close();
+  });
+
+  test('repeating task: completing adds the next one once; reopening takes it back', () async {
+    final native = FakeNativeBridge();
+    final app = await openApp(native);
+    final due = const Day(2024, 10, 14);
+    final remind = DateTime(2024, 10, 14, 8, 30).millisecondsSinceEpoch;
+    final t = await app.addTask(TaskItem(
+      title: 'سقي الزرع',
+      dueDate: due,
+      dueMinutes: 9 * 60,
+      reminderAt: remind,
+      repeat: const RecurrenceSpec(RecurFreq.weekly, weekdayMask: 1 << 1 | 1 << 4), // Mon, Thu
+      subtasks: [Subtask(taskId: 0, title: 'الداخل', sortOrder: 0)],
+      createdAt: 0,
+      updatedAt: 0,
+    ));
+    await app.setTaskCompleted(app.taskById(t.id!)!, true, completeSubtasks: true);
+    final next = app.tasks.where((x) => !x.isCompleted).toList();
+    expect(next, hasLength(1));
+    expect(next.single.dueDate, const Day(2024, 10, 17));
+    expect(next.single.dueMinutes, 9 * 60);
+    expect(next.single.reminderAt, DateTime(2024, 10, 17, 8, 30).millisecondsSinceEpoch);
+    expect(next.single.subtasks.single.done, isFalse);
+    expect(next.single.seriesId, t.id);
+    expect(next.single.repeat, isNotNull);
+
+    // Reopen: the untouched next one goes away; complete again: only one is created.
+    await app.setTaskCompleted(app.taskById(t.id!)!, false);
+    expect(app.tasks.where((x) => x.dueDate == const Day(2024, 10, 17)), isEmpty);
+    await app.setTaskCompleted(app.taskById(t.id!)!, true);
+    await app.setTaskCompleted(app.taskById(t.id!)!, false);
+    await app.setTaskCompleted(app.taskById(t.id!)!, true);
+    expect(app.tasks.where((x) => x.dueDate == const Day(2024, 10, 17)), hasLength(1));
+
+    // Persisted across restart; the widget snapshot lists it.
+    await app.db.close();
+    final again = await openApp(native);
+    expect(again.tasks.where((x) => x.dueDate == const Day(2024, 10, 17)).single.repeat!.freq, RecurFreq.weekly);
+    expect(native.snapshot, contains('سقي الزرع'));
+    await again.db.close();
   });
 
   group('backup', () {

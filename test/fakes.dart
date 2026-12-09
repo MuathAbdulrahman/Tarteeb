@@ -11,6 +11,21 @@ class FakeNativeBridge extends NativeBridge {
     reminders = specs;
   }
 
+  String? snapshot;
+  String? launchAction;
+
+  @override
+  Future<void> pushSnapshot(String json) async {
+    snapshot = json;
+  }
+
+  @override
+  Future<String?> takeLaunchAction() async {
+    final a = launchAction;
+    launchAction = null;
+    return a;
+  }
+
   @override
   Future<PermState> notificationPermission() async => PermState.granted;
 

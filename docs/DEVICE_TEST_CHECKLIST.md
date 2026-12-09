@@ -20,6 +20,16 @@ Record pass/fail and the Android version / phone model.
 - [ ] Middle «إضافة» button: «تكلّم» starts voice input; «اكتب» opens quick add.
 - [ ] Tools → Reminders lists repeating, task and habit reminders.
 
+## Phase 2 (build 10+)
+- [ ] Quick add «أبي ساعتين فاضية بكرة» lists free times; tapping one opens quick add with that time; title by voice works.
+- [ ] «متى فاضي الخميس العصر» only offers times between about 3 and 6 PM.
+- [ ] «ذكرني أدفع الإيجار كل شهر 25 ديسمبر» saves a repeating task; ticking it adds next month's; unticking right away removes it again.
+- [ ] Task editor → «التكرار» on a dated task; the card shows the repeat badge.
+- [ ] Tools → Reminders → «ملخص يومك»: set the morning summary 2 minutes ahead; the notification lists today's appointments, free time and tasks.
+- [ ] Evening summary describes tomorrow.
+- [ ] Add the «ترتيب · يومي» widget: shows next appointment, free time, tasks; «تكلّم» opens voice quick add; «اكتب» opens quick add; tapping the card opens the app.
+- [ ] Widget updates after completing a task in the app and after an appointment ends.
+
 ## Tasks, calendar, habits
 - [ ] Circle tap completes only; card tap opens details; undo works.
 - [ ] Completing a task with open subtasks asks first.

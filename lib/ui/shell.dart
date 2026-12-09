@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../core/strings.dart';
@@ -19,11 +21,38 @@ class Shell extends StatefulWidget {
 
 class _ShellState extends State<Shell> {
   int _index = 0; // 0 = my day, 1 = tools
+  StreamSubscription<String>? _launchSub;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeOnboard());
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await _maybeOnboard();
+      if (!mounted) return;
+      final app = AppScope.read(context);
+      _launchSub = app.native.launchActions.listen(_onLaunchAction);
+      final first = await app.native.takeLaunchAction();
+      if (first != null) _onLaunchAction(first);
+    });
+  }
+
+  @override
+  void dispose() {
+    _launchSub?.cancel();
+    super.dispose();
+  }
+
+  /// Buttons on the home-screen widget.
+  void _onLaunchAction(String action) {
+    if (!mounted) return;
+    Navigator.of(context).popUntil((r) => r.isFirst);
+    setState(() => _index = 0);
+    switch (action) {
+      case 'listen':
+        openQuickCapture(context, listen: true);
+      case 'capture':
+        openQuickCapture(context);
+    }
   }
 
   Future<void> _maybeOnboard() async {
