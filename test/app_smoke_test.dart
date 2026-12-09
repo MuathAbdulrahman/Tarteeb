@@ -96,7 +96,7 @@ void main() {
       await tester.tap(find.text(title).first);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
-      if (title == tr.remindersTitle) expect(find.text('شرب الموية'), findsOneWidget);
+      if (title == tr.remindersTitle) expect(find.text('شرب الموية'), findsNWidgets(2)); // repeating + the demo habit's reminder
       await tester.tap(find.byType(BackButton)); // pageBack() looks for the English tooltip
       await settle(tester);
     }
