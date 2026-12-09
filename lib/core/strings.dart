@@ -156,6 +156,92 @@ class S {
   String get eveningSummary => _t('ملخص المسا', 'Evening summary');
   String get morningSummaryHint => _t('مواعيد اليوم ووقتك الفاضي ومهامك', "Today's appointments, free time and tasks");
   String get eveningSummaryHint => _t('وش عندك بكرة', 'What is on tomorrow');
+  // ---- «لا يفوتك» ----
+  String get dontMissTitle => _t('لا يفوتك', "Don't miss");
+  String get dontMissShort => _t('تواريخ الانتهاء والتجديد', 'Expiry and renewal dates');
+  String get dontMissHint => _t(
+      'الجواز، الهوية، الاستمارة، التأمين، الاشتراكات… أذكرك قبل ما ينتهي أي شي.',
+      'Passport, ID, car registration, insurance, subscriptions… reminded before anything expires.');
+  String get noDeadlinesTitle => _t('ما أضفت شي للحين', 'Nothing added yet');
+  String get noDeadlinesBody => _t('قل مثلاً: «جوازي ينتهي 15 مارس 2027» أو «تجديد الاستمارة 3 يناير».',
+      'Say e.g. "My passport expires 15 March 2027" or "Renew car registration 3 January".');
+  String get renewedOrDone => _t('مخلّصة', 'Done');
+  String get daysShort => _t('يوم', 'days');
+  String get newDeadline => _t('شي ما يفوتك', 'New item');
+  String get editDeadline => _t('تعديل', 'Edit');
+  String get deadlineWhat => _t('وش هو؟', 'What is it?');
+  String get deadlineWhatHint => _t('جواز السفر، الاستمارة، التأمين…', 'Passport, car registration, insurance…');
+  String get expiryDate => _t('تاريخ الانتهاء', 'Expiry date');
+  String get remindMeBefore => _t('ذكرني قبل', 'Remind me before');
+  String beforeDays(int n) => n == 0
+      ? _t('في نفس اليوم', 'On the day')
+      : _t(n == 1 ? 'بيوم' : (n == 2 ? 'بيومين' : (n <= 10 ? 'بـ $n أيام' : 'بـ $n يوم')), n == 1 ? '1 day' : '$n days');
+  String remindBefore(List<int> days) => days.isEmpty
+      ? _t('بذكرك في نفس اليوم.', 'I will remind you on the day.')
+      : _t('بذكرك قبل: ${days.map(beforeDays).join('، ')}.', 'Reminders: ${days.map(beforeDays).join(', ')} before.');
+  String get deleteDeadlineQ => _t('حذفه؟', 'Delete it?');
+  String get renewed => _t('جددته', 'Renewed');
+  String renewedTo(String d) => _t('تمام، الانتهاء الجديد $d', 'OK, new expiry $d');
+  String get deadlineNeedsTitleDate => _t('اكتب وش هو واختر تاريخ الانتهاء', 'Enter what it is and pick the expiry date');
+  String get deadlineFinished => _t('ما يحتاج تذكير بعد', 'No more reminders');
+  String get deadlineFinishedHint => _t('مثلاً لغيته أو ما عاد يلزم', 'e.g. cancelled or no longer needed');
+  String expiresOn(String d) => _t('ينتهي $d', 'Expires $d');
+  String daysLeftText(int n) {
+    if (n < 0) return _t('انتهى من ${-n} يوم', 'Expired ${-n} days ago');
+    if (n == 0) return _t('ينتهي اليوم', 'Expires today');
+    if (n == 1) return _t('باقي يوم', '1 day left');
+    if (n == 2) return _t('باقي يومين', '2 days left');
+    return _t(n <= 10 ? 'باقي $n أيام' : 'باقي $n يوم', '$n days left');
+  }
+
+  String deadlineReminderBody(int n, String d) => n == 0
+      ? _t('ينتهي اليوم ($d)', 'Expires today ($d)')
+      : _t('ينتهي بعد ${daysLeftText(n).replaceFirst('باقي ', '')} ($d)', 'Expires in $n days ($d)');
+  String get saveToDontMiss => _t('احفظه في «لا يفوتك»', "Save to Don't miss");
+  String get deadlineSaved => _t('انحفظ، وبذكرك قبل ما ينتهي', "Saved — you'll be reminded before it expires");
+  String get nextReminder => _t('التذكير الجاي', 'Next reminder');
+
+  // ---- «جهّزني» ----
+  String get prepareMe => _t('جهّزني', 'Prepare me');
+  String get prepareMeShort => _t('قوائم جاهزة للسفر والرحلات', 'Ready checklists for trips and more');
+  String get prepareMeHint => _t(
+      'قوائم تجهيز تعيد استخدامها. اضغط على وحدة أو قل «جهزني للسفر بكرة» وتنضاف مهمة فيها كل الأشياء.',
+      'Reusable checklists. Tap one or say "prepare me for travel tomorrow" to get a task with all the items.');
+  String prepareTaskTitle(String name) => _t('جهّزني: $name', 'Prepare: $name');
+  String get newChecklist => _t('قائمة جديدة', 'New checklist');
+  String get editChecklist => _t('تعديل القائمة', 'Edit checklist');
+  String get deleteChecklistQ => _t('حذف القائمة؟', 'Delete checklist?');
+  String get checklistName => _t('اسم القائمة', 'Name');
+  String get checklistNameHint => _t('سفر، كشتة، أول يوم دوام…', 'Travel, camping, first day at work…');
+  String get checklistItems => _t('الأشياء (كل سطر شي)', 'Items (one per line)');
+  String get checklistItemsHint => _t('الجواز\nالشاحن\nالأدوية', 'Passport\nCharger\nMedicines');
+  String get checklistVoiceTip =>
+      _t('بعدين تقدر تقول: «جهزني لـ…» باسم القائمة.', 'Later you can say "prepare me for…" with its name.');
+  String get checklistNeedsNameItems => _t('اكتب اسم وشي واحد على الأقل', 'Enter a name and at least one item');
+  String itemsCount(int n) => _t(n == 1 ? 'شي واحد' : (n == 2 ? 'شيئين' : '$n أشياء'), n == 1 ? '1 item' : '$n items');
+  String get forWhen => _t('لأي يوم؟ (اختياري)', 'For which day? (optional)');
+  String get createChecklist => _t('سوّ القائمة', 'Create checklist');
+  String checklistCreated(String n) => _t('انضافت مهمة «جهّزني: $n»', 'Added "Prepare: $n"');
+  String get pickChecklist => _t('أي قائمة؟', 'Which checklist?');
+  String get noTemplates => _t('ما فيه قوائم. سوّ وحدة من «أدواتي» ← «جهّزني».', 'No checklists yet. Add one in Tools → Prepare me.');
+
+  // ---- «بانتظار» ----
+  String get waitingTitle => _t('بانتظار', 'Waiting for');
+  String get waitingShort => _t('أشياء تنتظرها من غيرك', 'Things others owe you');
+  String get waitingHint => _t(
+      'كل شي تنتظره من أحد: رد، موافقة، ملف. قل «بانتظار رد أحمد على العرض الأحد» وأذكرك تتابعه.',
+      'Anything you are waiting on from someone. Say "waiting for Ahmed to reply on Sunday" and I will remind you to follow up.');
+  String get noWaitingTitle => _t('ما تنتظر شي', 'Not waiting on anything');
+  String get noWaitingBody => _t('مثال: «بانتظار رد أحمد على العرض الأحد».', 'Example: "waiting for Ahmed\'s reply Sunday".');
+  String get followUpToday => _t('تابعها اليوم', 'Follow up today');
+  String get laterLabel => _t('بعدين', 'Later');
+  String sinceText(String d) => _t('من $d', 'since $d');
+  String get followedUp => _t('تابعت', 'Followed up');
+  String get followedUpSnack => _t('تمام، بذكرك تتابع بعد 3 أيام', 'OK, I will remind you again in 3 days');
+  String get followedUpNote => _t('تابعت الموضوع', 'Followed up');
+  String get arrived => _t('وصل', 'Received');
+  String get savedToWaiting => _t('بتنحفظ في «بانتظار»', 'Goes to "Waiting for"');
+
   String get remindersOff => _t('موقفة من الإعدادات', 'Off in settings');
   String get pastReminder => _t('فات وقته', 'Past');
   String get moreOptions => _t('خيارات أكثر', 'More options');

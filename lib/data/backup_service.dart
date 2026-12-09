@@ -83,6 +83,16 @@ final Map<String, Map<String, _Check>> _coreSchema = {
   },
   'habit_schedules': {'id': _int, 'habit_id': _int, 'effective_from': _day, 'weekday_mask': _mask},
   'habit_completions': {'habit_id': _int, 'day': _day, 'created_at': _int},
+  'deadlines': {
+    'id': _int,
+    'title': _nonEmpty,
+    'expires_on': _day,
+    'remind_days': _str,
+    'notes': _str,
+    'done': _b01,
+    'created_at': _int,
+  },
+  'templates': {'id': _int, 'name': _nonEmpty, 'icon': _str, 'items': _str, 'sort_order': _int},
   'interval_reminders': {
     'id': _int,
     'title': _nonEmpty,
@@ -148,6 +158,8 @@ class BackupService {
     'habit_schedules',
     'habit_completions',
     'interval_reminders',
+    'deadlines',
+    'templates',
   ];
 
   Future<Map<String, Object?>> exportCore() async {

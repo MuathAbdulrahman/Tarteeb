@@ -11,6 +11,7 @@ import 'package:tarteeb/capture/recurrence.dart';
 import 'package:tarteeb/core/day.dart';
 import 'package:tarteeb/data/backup_service.dart';
 import 'package:tarteeb/data/database.dart';
+import 'package:tarteeb/data/extras_repo.dart';
 import 'package:tarteeb/data/interval_reminder_repo.dart';
 import 'package:tarteeb/domain/habit_logic.dart';
 import 'package:tarteeb/domain/habit_models.dart';
@@ -164,6 +165,36 @@ void main() {
     final again = await openApp(native);
     expect(again.tasks.where((x) => x.dueDate == const Day(2024, 10, 17)).single.repeat!.freq, RecurFreq.weekly);
     expect(native.snapshot, contains('سقي الزرع'));
+    await again.db.close();
+  });
+
+  test('«جهّزني», «لا يفوتك» and «بانتظار» persist and are backed up', () async {
+    final native = FakeNativeBridge();
+    final app = await openApp(native);
+    expect(app.templates.map((t) => t.name), contains('سفر'), reason: 'starter checklists');
+    final t = await app.useTemplate(app.templates.first, due: const Day(2024, 10, 20));
+    expect(app.taskById(t.id!)!.subtasks.length, app.templates.first.items.length);
+    expect(app.taskById(t.id!)!.title, contains(app.templates.first.name));
+
+    await app.addDeadline(Deadline(title: 'الجواز', expiresOn: const Day(2024, 12, 1)));
+    expect(native.reminders.where((r) => r.id > 1000000000 && r.id < 2000000000).length, 3);
+
+    final w = await app.addTask(TaskItem(
+        title: 'رد أحمد', status: TaskStatus.waiting, waitingOn: 'أحمد', createdAt: 0, updatedAt: 0));
+    await app.followedUp(app.taskById(w.id!)!);
+    expect(app.taskById(w.id!)!.followUpDate, Day.today().addDays(3));
+
+    // Deleting every checklist does not bring the starters back on restart.
+    for (final x in List.of(app.templates)) {
+      await app.deleteTemplate(x.id!);
+    }
+    final bytes = await app.buildBackup();
+    await app.db.close();
+    final again = await openApp(native);
+    expect(again.templates, isEmpty);
+    expect(again.deadlines.single.title, 'الجواز');
+    final core = BackupService.parse(utf8.decode(bytes));
+    expect(core.count('deadlines'), 1);
     await again.db.close();
   });
 

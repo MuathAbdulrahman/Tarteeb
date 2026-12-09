@@ -3,12 +3,14 @@ import 'package:flutter/material.dart';
 import '../../calendar/calendar_service.dart';
 import '../../calendar/phone_calendar.dart';
 import '../../capture/capture_models.dart';
+import '../../capture/capture_extras.dart';
 import '../../capture/capture_parser.dart';
 import '../../capture/free_query.dart';
 import '../../capture/recurrence.dart';
 import '../../core/day.dart';
 import '../../core/format.dart';
 import '../../core/strings.dart';
+import '../../data/extras_repo.dart';
 import '../../data/interval_reminder_repo.dart';
 import '../../domain/task_models.dart';
 import '../../platform/native_bridge.dart';
@@ -49,6 +51,8 @@ class _QuickCaptureScreenState extends State<QuickCaptureScreen> {
 
   /// Set when the text asks for free time («أبي ساعتين فاضية بكرة»).
   FreeQuery? _free;
+  DeadlineHit? _deadline;
+  WaitingHit? _waiting;
 
   /// Fields the person changed by hand. A present key wins over the parser.
   final Map<String, Object?> _ov = {};
@@ -102,6 +106,8 @@ class _QuickCaptureScreenState extends State<QuickCaptureScreen> {
   void _reparse() {
     _parsed = parseCapture(_text.text, now: AppClock.now());
     _free = parseFreeQuery(_text.text, now: AppClock.now());
+    _deadline = _free == null ? detectDeadline(_text.text, now: AppClock.now()) : null;
+    _waiting = detectWaiting(_text.text);
     if (widget.initialDate != null && _parsed.date == null && _parsed.recurrence == null && !_ov.containsKey('date')) {
       _parsed.date = widget.initialDate;
     }
@@ -353,15 +359,20 @@ class _QuickCaptureScreenState extends State<QuickCaptureScreen> {
 
   Future<void> _saveTask(CaptureDraft d) async {
     final app = AppScope.read(context);
+    // «بانتظار»: the date said is when to follow up.
+    final waiting = _waiting != null;
     setState(() => _busy = true);
     final now = AppClock.now().millisecondsSinceEpoch;
     final t = await app.addTask(TaskItem(
       title: d.title.trim(),
       categoryId: _categoryId,
       notes: d.location.isEmpty ? '' : '${tr.locationLabel}: ${d.location}',
-      dueDate: d.date,
-      dueMinutes: d.date == null ? null : d.startMin,
-      repeat: d.date == null ? null : d.recurrence,
+      dueDate: waiting ? null : d.date,
+      dueMinutes: waiting || d.date == null ? null : d.startMin,
+      repeat: waiting || d.date == null ? null : d.recurrence,
+      status: waiting ? TaskStatus.waiting : TaskStatus.notStarted,
+      waitingOn: _waiting?.person ?? '',
+      followUpDate: waiting ? d.date : null,
       createdAt: now,
       updatedAt: now,
     ));
@@ -427,6 +438,8 @@ class _QuickCaptureScreenState extends State<QuickCaptureScreen> {
     final isEvent = d.kind == CaptureKind.event;
     final cal = app.calendarById(_calendarId ?? 0) ?? app.defaultCalendar;
     final blocked = _busy || !hasText;
+    final tpl = hasText && _free == null ? detectTemplate(_text.text, app.templates, now: AppClock.now()) : null;
+    final special = _free != null || tpl != null || _deadline != null;
 
     String saveLabel;
     if (_check != null && !_check!.clear && !_conflictAck) {
@@ -504,7 +517,17 @@ class _QuickCaptureScreenState extends State<QuickCaptureScreen> {
                   if (hasText && _free != null) ...[
                     const SizedBox(height: 14),
                     _freeCard(_free!, p),
+                  ] else if (hasText && tpl != null) ...[
+                    const SizedBox(height: 14),
+                    _templateCard(tpl, p),
+                  ] else if (hasText && _deadline != null) ...[
+                    const SizedBox(height: 14),
+                    _deadlineCard(_deadline!, p),
                   ] else if (hasText) ...[
+                    if (_waiting != null && d.kind == CaptureKind.task) ...[
+                      const SizedBox(height: 14),
+                      _waitingBanner(_waiting!, d, p),
+                    ],
                     const SizedBox(height: 14),
                     _understoodCard(d, p, cal),
                     ..._notesAndWarnings(d, p),
@@ -512,7 +535,7 @@ class _QuickCaptureScreenState extends State<QuickCaptureScreen> {
                 ],
               ),
             ),
-            if (hasText && _free == null)
+            if (hasText && !special)
               Container(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                 decoration: BoxDecoration(color: p.card, border: Border(top: BorderSide(color: p.cardBorder))),
@@ -541,6 +564,132 @@ class _QuickCaptureScreenState extends State<QuickCaptureScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  BoxDecoration _cardBox(Palette p) =>
+      BoxDecoration(color: p.card, borderRadius: BorderRadius.circular(14), border: Border.all(color: p.cardBorder));
+
+  Widget _waitingBanner(WaitingHit w, CaptureDraft d, Palette p) {
+    final follow = d.date == null ? '' : ' · ${tr.followUpOn(formatDayRelative(d.date!))}';
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: p.followUpSoft, borderRadius: BorderRadius.circular(12)),
+      child: Row(children: [
+        Icon(Icons.hourglass_empty, color: p.followUp),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            '${tr.savedToWaiting}${w.person.isEmpty ? '' : ' · ${tr.waitingOnName(w.person)}'}$follow',
+            style: TextStyle(color: p.text, fontWeight: FontWeight.w600),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  /// «جهّزني للسفر بكرة» → a task with the template's checklist.
+  Widget _templateCard(TemplateHit h, Palette p) {
+    final app = AppScope.of(context);
+    Future<void> use(ChecklistTemplate t) async {
+      setState(() => _busy = true);
+      await app.useTemplate(t, due: h.date);
+      if (!mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
+      Navigator.of(context).pop();
+      messenger.showSnackBar(SnackBar(content: Text(tr.checklistCreated(t.name))));
+    }
+
+    final t = h.template;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: _cardBox(p),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Icon(Icons.checklist, color: p.accent),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(t == null ? tr.pickChecklist : tr.prepareTaskTitle(t.name),
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: p.text)),
+          ),
+        ]),
+        if (h.date != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(formatDayLong(h.date!), style: TextStyle(color: p.textMuted)),
+          ),
+        const SizedBox(height: 8),
+        if (t != null) ...[
+          for (final i in t.items.take(8))
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Row(children: [
+                Icon(Icons.check_box_outline_blank, size: 18, color: p.textMuted),
+                const SizedBox(width: 8),
+                Expanded(child: Text(i, style: TextStyle(color: p.text))),
+              ]),
+            ),
+          if (t.items.length > 8) Text('+${t.items.length - 8}', style: TextStyle(color: p.textMuted)),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: _busy ? null : () => use(t),
+              icon: const Icon(Icons.check),
+              label: Text(tr.createChecklist),
+            ),
+          ),
+        ] else if (app.templates.isEmpty)
+          Text(tr.noTemplates, style: TextStyle(color: p.textMuted))
+        else
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final x in app.templates) ActionChip(label: Text(x.name), onPressed: _busy ? null : () => use(x)),
+          ]),
+      ]),
+    );
+  }
+
+  /// «جوازي ينتهي 15 مارس 2027» → «لا يفوتك».
+  Widget _deadlineCard(DeadlineHit h, Palette p) {
+    final app = AppScope.of(context);
+    final today = Day.today();
+    final left = h.date.differenceInDays(today);
+    const days = [30, 7, 1];
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: _cardBox(p),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Icon(Icons.event_busy_outlined, color: p.warning),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text('${tr.dontMissTitle}: ${h.title}',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: p.text)),
+          ),
+        ]),
+        const SizedBox(height: 6),
+        Text('${tr.expiresOn(formatDayLong(h.date))} · ${tr.daysLeftText(left)}', style: TextStyle(color: p.text)),
+        const SizedBox(height: 2),
+        Text(tr.remindBefore(days.where((x) => x < left || left <= 0).toList()), style: TextStyle(fontSize: 12, color: p.textMuted)),
+        const SizedBox(height: 10),
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton.icon(
+            onPressed: _busy
+                ? null
+                : () async {
+                    setState(() => _busy = true);
+                    await app.addDeadline(Deadline(title: h.title, expiresOn: h.date));
+                    if (!mounted) return;
+                    final messenger = ScaffoldMessenger.of(context);
+                    Navigator.of(context).pop();
+                    messenger.showSnackBar(SnackBar(content: Text(tr.deadlineSaved)));
+                  },
+            icon: const Icon(Icons.check),
+            label: Text(tr.saveToDontMiss),
+          ),
+        ),
+      ]),
     );
   }
 

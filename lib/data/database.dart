@@ -18,7 +18,7 @@ class AppDatabase {
     final main = await f.openDatabase(
       mainPath,
       options: OpenDatabaseOptions(
-        version: 4,
+        version: 5,
         singleInstance: !inMemory,
         onConfigure: (db) async => db.execute('PRAGMA foreign_keys = ON'),
         onCreate: (db, v) async {
@@ -26,11 +26,13 @@ class AppDatabase {
           await _createJournal(db);
           await _createIntervalReminders(db);
           await _addTaskRepeat(db);
+          await _createExtras(db);
         },
         onUpgrade: (db, from, to) async {
           if (from < 2) await _createJournal(db);
           if (from < 3) await _createIntervalReminders(db);
           if (from < 4) await _addTaskRepeat(db);
+          if (from < 5) await _createExtras(db);
         },
       ),
     );
@@ -148,6 +150,28 @@ class AppDatabase {
   }
 
   /// v3: reminders that repeat during the day ("ذكرني أشرب موية كل ساعة").
+  /// v5: «لا يفوتك» deadlines and «جهّزني» checklist templates.
+  static Future<void> _createExtras(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS deadlines (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        title TEXT NOT NULL,
+        expires_on TEXT NOT NULL,
+        remind_days TEXT NOT NULL DEFAULT '30,7,1',
+        notes TEXT NOT NULL DEFAULT '',
+        done INTEGER NOT NULL DEFAULT 0,
+        created_at INTEGER NOT NULL
+      )''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS templates (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        icon TEXT NOT NULL DEFAULT 'check',
+        items TEXT NOT NULL,
+        sort_order INTEGER NOT NULL DEFAULT 0
+      )''');
+  }
+
   /// v4: repeating tasks.
   static Future<void> _addTaskRepeat(Database db) async {
     final cols = (await db.rawQuery('PRAGMA table_info(tasks)')).map((r) => r['name']).toSet();

@@ -39,3 +39,18 @@ const List<int> kPickerColors = [
   0xFF7D8794,
   0xFF00838F,
 ];
+
+const Map<String, IconData> kTemplateIcons = {
+  'check': Icons.checklist,
+  'flight': Icons.flight_takeoff,
+  'tent': Icons.holiday_village_outlined,
+  'hospital': Icons.local_hospital_outlined,
+  'work': Icons.work_outline,
+  'school': Icons.school_outlined,
+  'car': Icons.directions_car_outlined,
+  'gift': Icons.card_giftcard,
+  'home': Icons.home_outlined,
+  'sport': Icons.sports_soccer,
+};
+
+IconData templateIcon(String key) => kTemplateIcons[key] ?? Icons.checklist;

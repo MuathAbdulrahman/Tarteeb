@@ -29,6 +29,9 @@ class AppSettings {
   bool briefEvening;
   int briefEveningMin;
 
+  /// Starter «جهّزني» templates were added once (never re-added after deletion).
+  bool templatesSeeded;
+
   AppSettings({
     this.theme = ThemePref.system,
     this.language = 'ar',
@@ -46,6 +49,7 @@ class AppSettings {
     this.briefMorningMin = 7 * 60 + 30,
     this.briefEvening = true,
     this.briefEveningMin = 21 * 60 + 30,
+    this.templatesSeeded = false,
   });
 
   Map<String, String> toKv() => {
@@ -65,6 +69,7 @@ class AppSettings {
         'brief_morning_min': '$briefMorningMin',
         'brief_evening': briefEvening ? '1' : '0',
         'brief_evening_min': '$briefEveningMin',
+        'templates_seeded': templatesSeeded ? '1' : '0',
       };
 
   static AppSettings fromKv(Map<String, String> kv) {
@@ -86,6 +91,7 @@ class AppSettings {
       briefMorningMin: _mins(kv['brief_morning_min'], 7 * 60 + 30) % 1440,
       briefEvening: b('brief_evening', true),
       briefEveningMin: _mins(kv['brief_evening_min'], 21 * 60 + 30) % 1440,
+      templatesSeeded: b('templates_seeded', false),
     );
   }
 }

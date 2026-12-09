@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../../core/day.dart';
 import '../../core/strings.dart';
 import '../app_scope.dart';
 import '../calendar/calendar_screen.dart';
+import '../extras/deadlines_screen.dart';
+import '../extras/templates_screen.dart';
+import '../extras/waiting_screen.dart';
 import '../habits/habits_screen.dart';
 import '../reminders/reminders_screen.dart';
 import '../settings/settings_screen.dart';
@@ -66,6 +70,13 @@ class ToolsScreen extends StatelessWidget {
               const CalendarScreen()),
           tile(Icons.repeat, const Color(0xFF7E57C2), tr.tabHabits, tr.habitsHint, const HabitsScreen(),
               count: activeHabits),
+          tile(Icons.event_busy_outlined, const Color(0xFFD9534F), tr.dontMissTitle, tr.dontMissShort,
+              const DeadlinesScreen(),
+              count: app.deadlines.where((d) => !d.done && d.daysLeft(Day.today()) <= 30).length),
+          tile(Icons.hourglass_empty, const Color(0xFF8D6E63), tr.waitingTitle, tr.waitingShort, const WaitingScreen(),
+              count: app.tasks.where(isWaitingTask).length),
+          tile(Icons.checklist, const Color(0xFF00838F), tr.prepareMe, tr.prepareMeShort, const TemplatesScreen(),
+              count: app.templates.length),
           tile(Icons.notifications_active_outlined, const Color(0xFFC77D2E), tr.remindersTitle, tr.remindersHint,
               const RemindersScreen(),
               count: reminders),
