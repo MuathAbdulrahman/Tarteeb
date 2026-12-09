@@ -22,7 +22,19 @@ class QuickCaptureScreen extends StatefulWidget {
   final Day? initialDate;
   final String initialText;
   final bool autoListen;
-  const QuickCaptureScreen({super.key, this.initialDate, this.initialText = '', this.autoListen = false});
+
+  /// Prefilled time (e.g. from a free slot on «يومي»), used while the text
+  /// itself names no time.
+  final int? initialStart;
+  final int? initialDuration;
+  const QuickCaptureScreen({
+    super.key,
+    this.initialDate,
+    this.initialText = '',
+    this.autoListen = false,
+    this.initialStart,
+    this.initialDuration,
+  });
 
   @override
   State<QuickCaptureScreen> createState() => _QuickCaptureScreenState();
@@ -87,6 +99,17 @@ class _QuickCaptureScreenState extends State<QuickCaptureScreen> {
     _parsed = parseCapture(_text.text, now: AppClock.now());
     if (widget.initialDate != null && _parsed.date == null && _parsed.recurrence == null && !_ov.containsKey('date')) {
       _parsed.date = widget.initialDate;
+    }
+    if (widget.initialStart != null &&
+        _parsed.startMin == null &&
+        _parsed.kind != CaptureKind.reminder &&
+        !(_parsed.kind == CaptureKind.task && _parsed.kindFromWords)) {
+      // A free slot was tapped: the text is an appointment in that slot.
+      _parsed.kind = CaptureKind.event;
+      _parsed.date ??= widget.initialDate;
+      _parsed.startMin = widget.initialStart;
+      _parsed.durationMin ??= widget.initialDuration;
+      _parsed.notes.removeAll({CaptureNote.noTimeAllDay, CaptureNote.defaultDuration});
     }
     if (!_ov.containsKey('title')) _titleCtrl.text = _parsed.title;
     if (!_ov.containsKey('location')) _locationCtrl.text = _parsed.location;
@@ -814,8 +837,23 @@ class _QuickCaptureScreenState extends State<QuickCaptureScreen> {
 }
 
 /// Opens the quick capture screen.
-Future<void> openQuickCapture(BuildContext context, {Day? date, String text = '', bool listen = false}) {
+Future<void> openQuickCapture(
+  BuildContext context, {
+  Day? date,
+  String text = '',
+  bool listen = false,
+  int? start,
+  int? duration,
+}) {
   return Navigator.of(context).push(
-    MaterialPageRoute(builder: (_) => QuickCaptureScreen(initialDate: date, initialText: text, autoListen: listen)),
+    MaterialPageRoute(
+      builder: (_) => QuickCaptureScreen(
+        initialDate: date,
+        initialText: text,
+        autoListen: listen,
+        initialStart: start,
+        initialDuration: duration,
+      ),
+    ),
   );
 }

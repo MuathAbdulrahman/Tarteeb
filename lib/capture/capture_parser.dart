@@ -8,7 +8,7 @@
 // * Guesses (AM/PM, day/month order, approximate prayer times, defaults) are
 //   returned as [CaptureNote]s so the screen can show them.
 import '../core/day.dart';
-import '../sms/normalizer.dart';
+import '../core/text_normalizer.dart';
 import 'capture_models.dart';
 import 'recurrence.dart';
 
@@ -18,7 +18,7 @@ import 'recurrence.dart';
 const String _wc = '\u0621-\u064aa-z0-9';
 const String _W = '[$_wc]';
 
-/// Folds Arabic letter variants exactly like [normalizeSms] does for matching.
+/// Folds Arabic letter variants exactly like [normalizeText] does for matching.
 String _fold(String s) {
   final b = StringBuffer();
   for (final r in s.runes) {
@@ -426,7 +426,7 @@ class CaptureParser {
   static final List<RegExp> _dateRes = [_dEndOf, _dIso, _dDayMonth, _dMonthDay, _dShahr, _dNum, _dNumDash];
 
   CaptureDraft parse(String input) {
-    final norm = normalizeSms(input);
+    final norm = normalizeText(input);
     final c = _Ctx(norm.text, norm.match);
     final m = c.m;
     final draft = CaptureDraft();

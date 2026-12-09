@@ -1,24 +1,20 @@
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
-/// Two SQLite files:
-///  * `tarteeb.db` - tasks, habits, settings (included in JSON backups).
-///  * `finance.db` - transactions and expense setup. Kept separate so it can be
-///    excluded from platform backups and deleted without touching tasks/habits.
+/// `tarteeb.db`: tasks, habits, reminders, settings and the calendar write
+/// journal. (An old `finance.db` from earlier versions is left untouched and
+/// no longer opened.)
 class AppDatabase {
   final Database main;
-  final Database fin;
 
-  AppDatabase._(this.main, this.fin);
+  AppDatabase._(this.main);
 
   static const mainFile = 'tarteeb.db';
-  static const finFile = 'finance.db';
 
   static Future<AppDatabase> open({DatabaseFactory? factory, String? directory, bool inMemory = false}) async {
     final f = factory ?? databaseFactory;
     final dir = directory ?? await f.getDatabasesPath();
     final mainPath = inMemory ? inMemoryDatabasePath : p.join(dir, mainFile);
-    final finPath = inMemory ? inMemoryDatabasePath : p.join(dir, finFile);
     final main = await f.openDatabase(
       mainPath,
       options: OpenDatabaseOptions(
@@ -36,21 +32,11 @@ class AppDatabase {
         },
       ),
     );
-    final fin = await f.openDatabase(
-      finPath,
-      options: OpenDatabaseOptions(
-        version: 1,
-        singleInstance: !inMemory,
-        onConfigure: (db) async => db.execute('PRAGMA foreign_keys = ON'),
-        onCreate: (db, v) async => _createFin(db),
-      ),
-    );
-    return AppDatabase._(main, fin);
+    return AppDatabase._(main);
   }
 
   Future<void> close() async {
     await main.close();
-    await fin.close();
   }
 
   static Future<void> _createMain(Database db) async {
@@ -172,68 +158,5 @@ class AppDatabase {
         enabled INTEGER NOT NULL DEFAULT 1,
         created_at INTEGER NOT NULL
       )''');
-  }
-
-  static Future<void> _createFin(Database db) async {
-    final b = db.batch();
-    b.execute('CREATE TABLE fin_meta (key TEXT PRIMARY KEY, value TEXT)');
-    b.execute('''
-      CREATE TABLE expense_categories (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        name_key TEXT,
-        name TEXT,
-        icon TEXT NOT NULL,
-        color INTEGER NOT NULL,
-        sort_order INTEGER NOT NULL DEFAULT 0
-      )''');
-    b.execute('''
-      CREATE TABLE merchant_rules (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        pattern TEXT NOT NULL,
-        category_id INTEGER NOT NULL REFERENCES expense_categories(id) ON DELETE CASCADE
-      )''');
-    b.execute('''
-      CREATE TABLE fin_txns (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        source TEXT NOT NULL,
-        status TEXT NOT NULL,
-        type TEXT NOT NULL,
-        amount_minor INTEGER,
-        currency TEXT NOT NULL,
-        sar_amount_minor INTEGER,
-        fee_minor INTEGER,
-        merchant TEXT NOT NULL DEFAULT '',
-        category_id INTEGER REFERENCES expense_categories(id) ON DELETE SET NULL,
-        note TEXT NOT NULL DEFAULT '',
-        txn_at INTEGER NOT NULL,
-        ts_source TEXT NOT NULL,
-        sms_at INTEGER,
-        sender TEXT NOT NULL DEFAULT '',
-        account_last4 TEXT NOT NULL DEFAULT '',
-        reference TEXT NOT NULL DEFAULT '',
-        confidence INTEGER NOT NULL DEFAULT 100,
-        parser_version TEXT NOT NULL DEFAULT '',
-        source_key TEXT NOT NULL DEFAULT '',
-        body_key TEXT NOT NULL DEFAULT '',
-        fingerprint TEXT NOT NULL DEFAULT '',
-        duplicate_of_id INTEGER,
-        linked_txn_id INTEGER,
-        user_edited INTEGER NOT NULL DEFAULT 0,
-        count_override INTEGER,
-        review_reason TEXT NOT NULL DEFAULT '',
-        excerpt TEXT NOT NULL DEFAULT '',
-        candidates TEXT NOT NULL DEFAULT '',
-        created_at INTEGER NOT NULL,
-        updated_at INTEGER NOT NULL
-      )''');
-    b.execute('CREATE INDEX idx_txn_at ON fin_txns(txn_at)');
-    b.execute('CREATE INDEX idx_txn_source_key ON fin_txns(source_key)');
-    b.execute('CREATE INDEX idx_txn_body_key ON fin_txns(body_key)');
-    b.execute('''
-      CREATE TABLE ignored_sources (
-        source_key TEXT PRIMARY KEY,
-        created_at INTEGER NOT NULL
-      )''');
-    await b.commit(noResult: true);
   }
 }

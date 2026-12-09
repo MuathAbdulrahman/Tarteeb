@@ -1,16 +1,16 @@
-/// SMS text normalization.
+/// Text normalization for quick capture and title comparison.
 ///
 /// Produces two strings of identical length:
-///  * [NormalizedSms.text]  - display text: Western digits, unified separators,
+///  * [NormalizedText.text]  - display text: Western digits, unified separators,
 ///    collapsed whitespace, diacritics/tatweel/bidi marks removed.
-///  * [NormalizedSms.match] - same text, lowercased (Latin) with Arabic letter
+///  * [NormalizedText.match] - same text, lowercased (Latin) with Arabic letter
 ///    variants folded (أ إ آ ٱ -> ا, ى -> ي, ة -> ه).
 /// Because the second mapping is 1:1, an index found in [match] is valid in
 /// [text], so extracted values (merchant names) keep their original spelling.
-class NormalizedSms {
+class NormalizedText {
   final String text;
   final String match;
-  const NormalizedSms(this.text, this.match);
+  const NormalizedText(this.text, this.match);
 }
 
 bool _isRemovable(int r) {
@@ -71,7 +71,7 @@ int foldForMatch(int r) {
 /// Applies [foldForMatch] to a whole string (used for keywords).
 String foldString(String s) => String.fromCharCodes(s.runes.map(foldForMatch));
 
-NormalizedSms normalizeSms(String body) {
+NormalizedText normalizeText(String body) {
   final out = <int>[];
   var lastWasSpace = false;
   var lastWasNewline = true; // trims leading whitespace
@@ -102,5 +102,18 @@ NormalizedSms normalizeSms(String body) {
   }
   final text = String.fromCharCodes(out);
   final match = String.fromCharCodes(out.map(foldForMatch));
-  return NormalizedSms(text, match);
+  return NormalizedText(text, match);
+}
+
+/// Lowercased title with punctuation and spaces removed and Arabic letter
+/// variants folded, for "same appointment?" comparisons.
+String normalizeTitle(String m) {
+  final b = StringBuffer();
+  for (final r in m.toLowerCase().runes) {
+    final isDigit = r >= 0x30 && r <= 0x39;
+    final isLatin = r >= 0x61 && r <= 0x7A;
+    final isArabic = r >= 0x0621 && r <= 0x064A;
+    if (isDigit || isLatin || isArabic) b.writeCharCode(foldForMatch(r));
+  }
+  return b.toString();
 }

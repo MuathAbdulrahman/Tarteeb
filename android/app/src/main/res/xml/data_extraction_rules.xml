@@ -6,15 +6,11 @@
         <exclude domain="database" path="finance.db-journal" />
         <exclude domain="database" path="finance.db-wal" />
         <exclude domain="database" path="finance.db-shm" />
-        <exclude domain="sharedpref" path="tarteeb_sms_queue.xml" />
-        <exclude domain="sharedpref" path="tarteeb_sms_settings.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="database" path="finance.db" />
         <exclude domain="database" path="finance.db-journal" />
         <exclude domain="database" path="finance.db-wal" />
         <exclude domain="database" path="finance.db-shm" />
-        <exclude domain="sharedpref" path="tarteeb_sms_queue.xml" />
-        <exclude domain="sharedpref" path="tarteeb_sms_settings.xml" />
     </device-transfer>
 </data-extraction-rules>

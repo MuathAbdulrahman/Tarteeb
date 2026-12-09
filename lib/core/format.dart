@@ -71,9 +71,7 @@ String formatDateTimeMs(int ms) {
   return '${formatDayShort(Day.fromDateTime(dt))} · ${formatTimeOf(dt)}';
 }
 
-/// Wraps text that may be Latin (merchant names, codes) so it lays out
+/// Wraps text that may be Latin (names, codes) so it lays out
 /// correctly inside Arabic sentences.
 String isolate(String s) => '\u2068$s\u2069';
 
-/// Masked card / account: "•••• 1234".
-String maskAccount(String last4) => last4.isEmpty ? '' : '\u2066•••• $last4\u2069';

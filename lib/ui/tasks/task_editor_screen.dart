@@ -35,6 +35,9 @@ class _TaskEditorScreenState extends State<TaskEditorScreen> {
   final List<_SubDraft> _subs = [];
   bool _saving = false;
 
+  /// Status, follow-up and waiting-on stay folded unless already used.
+  late bool _more;
+
   bool get _isNew => widget.task == null;
 
   @override
@@ -56,6 +59,9 @@ class _TaskEditorScreenState extends State<TaskEditorScreen> {
     for (final s in _draft.subtasks) {
       _subs.add(_SubDraft(s));
     }
+    _more = _draft.followUpDate != null ||
+        _draft.waitingOn.isNotEmpty ||
+        (_draft.status != TaskStatus.notStarted && _draft.status != TaskStatus.completed);
   }
 
   @override
@@ -172,17 +178,6 @@ class _TaskEditorScreenState extends State<TaskEditorScreen> {
               showSelectedIcon: false,
               onSelectionChanged: (s) => setState(() => _draft.priority = s.first),
             ),
-            const SizedBox(height: 16),
-            Text(tr.status, style: TextStyle(color: p.textMuted, fontSize: 13)),
-            const SizedBox(height: 6),
-            Wrap(spacing: 8, runSpacing: 8, children: [
-              for (final s in TaskStatus.values)
-                ChoiceChip(
-                  label: Text(tr.statusLabel(s)),
-                  selected: _draft.status == s,
-                  onSelected: (_) => setState(() => _draft.status = s),
-                ),
-            ]),
             const SizedBox(height: 8),
             const Divider(),
             FormRow(
@@ -216,6 +211,35 @@ class _TaskEditorScreenState extends State<TaskEditorScreen> {
               onTap: _pickReminder,
               onClear: () => setState(() => _draft.reminderAt = null),
             ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _notes,
+              minLines: 2,
+              maxLines: 6,
+              decoration: InputDecoration(labelText: tr.notes, border: const OutlineInputBorder()),
+            ),
+            const SizedBox(height: 8),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                onPressed: () => setState(() => _more = !_more),
+                icon: Icon(_more ? Icons.expand_less : Icons.expand_more),
+                label: Text(_more ? tr.fewerOptions : tr.moreOptions),
+              ),
+            ),
+            if (_more) ...[
+            const SizedBox(height: 4),
+            Text(tr.status, style: TextStyle(color: p.textMuted, fontSize: 13)),
+            const SizedBox(height: 6),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final s in TaskStatus.values)
+                ChoiceChip(
+                  label: Text(tr.statusLabel(s)),
+                  selected: _draft.status == s,
+                  onSelected: (_) => setState(() => _draft.status = s),
+                ),
+            ]),
+              const SizedBox(height: 8),
             FormRow(
               icon: Icons.reply_outlined,
               label: tr.followUpDate,
@@ -236,13 +260,7 @@ class _TaskEditorScreenState extends State<TaskEditorScreen> {
                 border: const OutlineInputBorder(),
               ),
             ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _notes,
-              minLines: 2,
-              maxLines: 6,
-              decoration: InputDecoration(labelText: tr.notes, border: const OutlineInputBorder()),
-            ),
+            ],
             const SizedBox(height: 20),
             Text(tr.subtasks, style: TextStyle(fontWeight: FontWeight.w700, color: p.text, fontSize: 15)),
             const SizedBox(height: 4),

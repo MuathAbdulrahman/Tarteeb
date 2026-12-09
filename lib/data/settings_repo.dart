@@ -9,8 +9,6 @@ class AppSettings {
   int weekStart; // 0 = Sunday ... 6 = Saturday
   bool taskReminders;
   bool habitReminders;
-  bool txnNotifications;
-  bool smsNewMessages; // process newly received SMS
   bool onboardingDone;
   int firstLaunchAt;
   bool demoInserted;
@@ -21,19 +19,23 @@ class AppSettings {
   /// Calendar new appointments go to. 0 = not chosen yet (never assumed).
   int defaultCalendarId;
 
+  /// Hours used for "free time" (minutes after midnight).
+  int availStart;
+  int availEnd;
+
   AppSettings({
     this.theme = ThemePref.system,
     this.language = 'ar',
     this.weekStart = 0,
     this.taskReminders = true,
     this.habitReminders = true,
-    this.txnNotifications = true,
-    this.smsNewMessages = false,
     this.onboardingDone = false,
     this.firstLaunchAt = 0,
     this.demoInserted = false,
     this.shownCalendarIds,
     this.defaultCalendarId = 0,
+    this.availStart = 8 * 60,
+    this.availEnd = 22 * 60,
   });
 
   Map<String, String> toKv() => {
@@ -42,13 +44,13 @@ class AppSettings {
         'week_start': '$weekStart',
         'task_reminders': taskReminders ? '1' : '0',
         'habit_reminders': habitReminders ? '1' : '0',
-        'txn_notifications': txnNotifications ? '1' : '0',
-        'sms_new_messages': smsNewMessages ? '1' : '0',
         'onboarding_done': onboardingDone ? '1' : '0',
         'first_launch_at': '$firstLaunchAt',
         'demo_inserted': demoInserted ? '1' : '0',
         'shown_calendars': shownCalendarIds == null ? '' : 'ids:${shownCalendarIds!.join(',')}',
         'default_calendar': '$defaultCalendarId',
+        'avail_start': '$availStart',
+        'avail_end': '$availEnd',
       };
 
   static AppSettings fromKv(Map<String, String> kv) {
@@ -59,15 +61,20 @@ class AppSettings {
       weekStart: _weekStart(int.tryParse(kv['week_start'] ?? '') ?? 0),
       taskReminders: b('task_reminders', true),
       habitReminders: b('habit_reminders', true),
-      txnNotifications: b('txn_notifications', true),
-      smsNewMessages: b('sms_new_messages', false),
       onboardingDone: b('onboarding_done', false),
       firstLaunchAt: int.tryParse(kv['first_launch_at'] ?? '') ?? 0,
       demoInserted: b('demo_inserted', false),
       shownCalendarIds: _ids(kv['shown_calendars']),
       defaultCalendarId: int.tryParse(kv['default_calendar'] ?? '') ?? 0,
+      availStart: _mins(kv['avail_start'], 8 * 60),
+      availEnd: _mins(kv['avail_end'], 22 * 60),
     );
   }
+}
+
+int _mins(String? s, int d) {
+  final v = int.tryParse(s ?? '');
+  return (v == null || v < 0 || v > 1440) ? d : v;
 }
 
 int _weekStart(int v) => (v < 0 || v > 6) ? 0 : v;

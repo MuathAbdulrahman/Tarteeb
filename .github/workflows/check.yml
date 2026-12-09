@@ -41,7 +41,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p ~/.android && cp android/ci/debug.keystore ~/.android/debug.keystore
-          flutter build apk --release 2>&1 | tee ci-logs/build.txt
+          flutter build apk --release --split-per-abi 2>&1 | tee ci-logs/build.txt
         continue-on-error: true
       - name: Save logs
         if: always()

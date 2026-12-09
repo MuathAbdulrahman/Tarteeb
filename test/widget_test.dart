@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tarteeb/core/day.dart';
 import 'package:tarteeb/core/format.dart';
-import 'package:tarteeb/core/money.dart';
 import 'package:tarteeb/core/strings.dart';
 import 'package:tarteeb/ui/theme.dart';
 
@@ -36,11 +35,13 @@ void main() {
     S.setLanguage('ar');
     expect(tr.tabTasks, 'المهام');
     expect(formatDayShort(const Day(2024, 10, 14), today: const Day(2024, 1, 1)), '14 أكتوبر');
-    expect(formatMoney(123450, 'SAR', arabic: true), '\u20661,234.50\u2069 ر.س');
+    expect(tr.tabMyDay, 'يومي');
+    expect(tr.durationText(150), 'ساعتين ونص');
+    expect(tr.durationText(45), '45 دقيقة');
     S.setLanguage('en');
     expect(tr.tabTasks, 'Tasks');
     expect(formatDayShort(const Day(2024, 10, 14), today: const Day(2024, 1, 1)), 'Oct 14');
-    expect(formatMoney(123450, 'SAR', arabic: false), 'SAR \u20661,234.50\u2069');
+    expect(tr.durationText(90), '1 h 30 min');
     S.setLanguage('ar');
   });
 }

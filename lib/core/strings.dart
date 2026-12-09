@@ -1,6 +1,5 @@
 import '../capture/capture_models.dart';
 import '../capture/recurrence.dart';
-import '../domain/finance_models.dart';
 import 'format.dart';
 import '../domain/habit_logic.dart';
 import '../domain/task_logic.dart';
@@ -48,25 +47,112 @@ class S {
   String get viewAll => _t('عرض الكل', 'View all');
   String get yes => _t('نعم', 'Yes');
   String get today => _t('اليوم', 'Today');
+  String get date => _t('التاريخ', 'Date');
+  String get time => _t('الوقت', 'Time');
+  String get openAppSettings => _t('إعدادات التطبيق', 'App settings');
+  String get permissionDenied => _t('لم يتم منح الإذن', 'Permission not granted');
+  String get eventsLoadFailed => _t('تعذّر قراءة التقويم الآن؛ اسحب للأسفل للتحديث.', 'Could not read the calendar right now; pull down to refresh.');
   String get tomorrow => _t('غداً', 'Tomorrow');
   String get yesterday => _t('أمس', 'Yesterday');
   String get listSeparator => _t('، ', ', ');
   String get icon => _t('الأيقونة', 'Icon');
-  String get password => _t('كلمة المرور', 'Password');
-  String get confirmPassword => _t('تأكيد كلمة المرور', 'Confirm password');
 
   // ---- tabs ----
   String get tabTasks => _t('المهام', 'Tasks');
   String get tabCalendar => _t('التقويم', 'Calendar');
   String get tabHabits => _t('العادات', 'Habits');
-  String get tabExpenses => _t('المصاريف', 'Expenses');
   String get tabSettings => _t('الإعدادات', 'Settings');
+  String get tabMyDay => _t('يومي', 'My day');
+  String get tabTools => _t('أدواتي', 'Tools');
+
+  // ---- my day ----
+  String get thisWeek => _t('الأسبوع', 'Week');
+  String get nowLabel => _t('الحين', 'Now');
+  String get nextLabel => _t('التالي', 'Next');
+  String startsIn(int minutes) => _t('يبدأ بعد ${durationText(minutes)}', 'Starts in ${durationText(minutes)}');
+  String endsIn(int minutes) => _t('ينتهي بعد ${durationText(minutes)}', 'Ends in ${durationText(minutes)}');
+  String durationText(int m) {
+    final h = m ~/ 60;
+    final r = m % 60;
+    if (isArabic) {
+      String hours(int n) => n == 1 ? 'ساعة' : n == 2 ? 'ساعتين' : '$n ساعات';
+      String mins(int n) => n == 1 ? 'دقيقة' : n == 2 ? 'دقيقتين' : (n <= 10 ? '$n دقائق' : '$n دقيقة');
+      if (h == 0) return mins(r);
+      if (r == 0) return hours(h);
+      if (r == 30) return '${hours(h)} ونص';
+      return '${hours(h)} و${mins(r)}';
+    }
+    if (h == 0) return '$r min';
+    if (r == 0) return '$h h';
+    return '$h h $r min';
+  }
+
+  String get freeTime => _t('وقت فاضي', 'Free time');
+  String get busyTime => _t('مشغول', 'Busy');
+  String freeAhead(int m) => _t('باقي لك ${durationText(m)} فاضية', '${durationText(m)} free ahead');
+  String freeOfTotal(int m) => _t('من أصل ${durationText(m)}', 'of ${durationText(m)} today');
+  String conflictsCount(int n) =>
+      _t(n == 1 ? 'تعارض واحد بين المواعيد' : '$n تعارضات بين المواعيد', n == 1 ? '1 overlap' : '$n overlaps');
+  String get conflictTag => _t('متعارض', 'Overlaps');
+  String get agenda => _t('الجدول', 'Agenda');
+  String get freeSlots => _t('أوقات فاضية', 'Free slots');
+  String get tapSlotToAdd => _t('اضغط على وقت لإضافة موعد فيه', 'Tap a slot to add something there');
+  String get dayEmptyTitle => _t('يومك فاضي', 'Nothing planned');
+  String get dayEmptyBody => _t('ما فيه مواعيد ولا مهام لهذا اليوم.', 'No appointments or tasks for this day.');
+  String get overdueTasks => _t('مهام متأخرة', 'Overdue');
+  String get dueTasks => _t('مهام اليوم', 'Tasks for the day');
+  String tasksProgress(int done, int total) => _t('أنجزت $done من $total', '$done of $total done');
+  String get habitsToday => _t('عادات اليوم', 'Habits today');
+  String get calendarCardTitle => _t('اربط تقويم جوالك', 'Connect your phone calendar');
+  String get calendarCardBody => _t(
+      'عشان يطلع لك يومك كامل: مواعيدك، تعارضاتها، ووقتك الفاضي. ترتيب يقرأ التقويم ولا يعدّل مواعيدك أبداً.',
+      'To see your whole day: appointments, overlaps and free time. Tarteeb reads your calendar and never changes your appointments.');
+  String get connect => _t('ربط', 'Connect');
+  String get allDayLabel => _t('طوال اليوم', 'All day');
+  String get weekTitle => _t('أسبوعك', 'Your week');
+  String weekDaySummary(int events, int tasks) => _t(
+      [if (events > 0) '$events موعد', if (tasks > 0) '$tasks مهمة'].join(' · '),
+      [if (events > 0) '$events appt', if (tasks > 0) '$tasks tasks'].join(' · '));
+  String get speak => _t('تكلّم', 'Speak');
+  String get write => _t('اكتب', 'Type');
+  String get newHabitShort => _t('عادة جديدة', 'New habit');
+  String get newTaskFull => _t('مهمة بالتفاصيل', 'Detailed task');
+
+  // ---- tools ----
+  String get allTasks => _t('كل المهام', 'All tasks');
+  String get allTasksHint => _t('القائمة الكاملة والتصنيفات', 'Full list and categories');
+  String get monthCalendar => _t('التقويم الشهري', 'Month calendar');
+  String get monthCalendarHint => _t('الشهر كامل مع مواعيدك ومهامك', 'The whole month with appointments and tasks');
+  String get habitsHint => _t('عاداتك اليومية والأسبوعية', 'Daily and weekly habits');
+  String get remindersTitle => _t('التذكيرات', 'Reminders');
+  String get remindersHint => _t('كل التذكيرات في مكان واحد', 'Every reminder in one place');
+  String get settingsHint => _t('التقاويم والنسخ الاحتياطي والمظهر', 'Calendars, backup and appearance');
+  String get availabilityHours => _t('ساعات يومك', 'Your day hours');
+  String get availabilityHint =>
+      _t('يُحسب الوقت الفاضي داخل هذه الساعات', 'Free time is counted within these hours');
+  String availabilityRange(String a, String b) => _t('من $a إلى $b', '$a – $b');
+  String get fromLabel => _t('من', 'From');
+  String get toLabel => _t('إلى', 'To');
+  String get endBeforeStart => _t('وقت النهاية لازم يكون بعد البداية', 'The end must be after the start');
+
+  // ---- reminders screen ----
+  String get taskReminders => _t('تذكيرات المهام', 'Task reminders');
+  String get habitReminders => _t('تذكيرات العادات', 'Habit reminders');
+  String get noRemindersTitle => _t('ما عندك تذكيرات', 'No reminders');
+  String get noRemindersBody => _t(
+      'اكتب أو قل مثلاً: «ذكرني أشرب موية كل ساعة» أو «ذكرني أتصل على أبوي بكرة 5 العصر».',
+      'Type or say e.g. "remind me to drink water every hour" or "remind me to call dad tomorrow at 5pm".');
+  String get addReminder => _t('إضافة تذكير', 'Add reminder');
+  String get remindersOff => _t('موقفة من الإعدادات', 'Off in settings');
+  String get pastReminder => _t('فات وقته', 'Past');
+  String get moreOptions => _t('خيارات أكثر', 'More options');
+  String get fewerOptions => _t('خيارات أقل', 'Fewer options');
 
   // ---- onboarding ----
   String get welcomeTitle => _t('أهلاً بك في ترتيب', 'Welcome to Tarteeb');
   String get welcomeBody => _t(
-      'نظّم مهامك وعاداتك ومصاريفك في مكان واحد. كل بياناتك تبقى على جهازك.\n\nهل تريد البدء ببيانات تجريبية يمكنك حذفها لاحقاً؟',
-      'Organize your tasks, habits and expenses in one place. All your data stays on your device.\n\nStart with sample data you can remove later?');
+      'نظّم مواعيدك ومهامك وعاداتك في مكان واحد. كل بياناتك تبقى على جهازك.\n\nهل تريد البدء ببيانات تجريبية يمكنك حذفها لاحقاً؟',
+      'Organize your appointments, tasks and habits in one place. All your data stays on your device.\n\nStart with sample data you can remove later?');
   String get startEmpty => _t('البدء فارغاً', 'Start empty');
   String get startWithSamples => _t('إضافة بيانات تجريبية', 'Add sample data');
 
@@ -233,219 +319,6 @@ class S {
         CompletionError.notScheduled => _t('العادة غير مجدولة في هذا اليوم', 'The habit is not scheduled on this day'),
         CompletionError.duplicate => _t('هذا اليوم مسجل مسبقاً', 'Already recorded for this day'),
       };
-
-  // ---- expenses ----
-  String get addExpense => _t('إضافة عملية يدوياً', 'Add transaction');
-  String get transaction => _t('العملية', 'Transaction');
-  String get transactionsLabel => _t('العمليات المالية', 'Transactions');
-  String get txnNotFound => _t('لم يتم العثور على العملية', 'Transaction not found');
-  String get allTransactions => _t('كل العمليات', 'All transactions');
-  String get periodToday => _t('اليوم', 'Today');
-  String get periodWeek => _t('الأسبوع', 'Week');
-  String get periodMonth => _t('الشهر', 'Month');
-  String get periodCustom => _t('مخصص', 'Custom');
-  String get netSpending => _t('صافي الإنفاق', 'Net spending');
-  String get grossSpending => _t('إجمالي الإنفاق', 'Gross spending');
-  String get refunds => _t('المبالغ المستردة', 'Refunds');
-  String get foreignCurrencyTotals => _t('عملات أخرى (غير محوّلة)', 'Other currencies (not converted)');
-  String foreignLine(String gross, String refunds) => _t('إنفاق $gross · مسترد $refunds', 'Spent $gross · refunded $refunds');
-  String get foreignNote => _t('لا تُضاف إلى الريال بدون سعر تحويل موثوق من الرسالة.',
-      'Not added to SAR without a reliable conversion from the message.');
-  String get totalsDisclaimer => _t(
-      'المجاميع تعكس الرسائل المسجلة والإدخالات اليدوية فقط، وقد لا تشمل كل حركات حساباتك. العناصر التي تحتاج مراجعة غير محسوبة.',
-      'Totals reflect recorded messages and manual entries only and may not include all account activity. Items needing review are excluded.');
-  String get noDataYetDisclaimer => _t(
-      'لا توجد بيانات مسجلة بعد. فعّل قراءة الرسائل أو أضف عملية يدوياً.',
-      'Nothing recorded yet. Enable SMS reading or add a transaction manually.');
-  String get notCountedAsSpending => _t('حركات لا تُحسب كإنفاق', 'Not counted as spending');
-  String get dailySpending => _t('الإنفاق اليومي', 'Daily spending');
-  String get byCategory => _t('حسب الفئة', 'By category');
-  String get noSpendingInPeriod => _t('لا يوجد إنفاق مسجل في هذه الفترة', 'No recorded spending in this period');
-  String get recentTransactions => _t('آخر العمليات', 'Recent transactions');
-  String get noTransactionsInPeriod => _t('لا توجد عمليات مسجلة في هذه الفترة', 'No recorded transactions in this period');
-  String get noTransactionsYet => _t('لا توجد عمليات بعد', 'No transactions yet');
-  String get uncategorized => _t('غير مصنف', 'Uncategorized');
-  String get needsReview => _t('تحتاج مراجعة', 'Needs review');
-  String reviewBanner(int n) => _t('$n عملية تحتاج مراجعة', '$n item(s) need review');
-  String reviewItemsWaiting(int n) => _t('$n عملية بانتظار مراجعتك في ترتيب', '$n item(s) are waiting for your review');
-  String get reviewEmpty => _t('لا يوجد ما يحتاج مراجعة', 'Nothing needs review');
-  String get reviewExplainer => _t(
-      'هذه العمليات غير محسوبة في المجاميع حتى تؤكدها. صحّح المبلغ أو النوع عند الحاجة ثم اضغط "تأكيد".',
-      'These items are excluded from totals until you confirm them. Fix the amount or type if needed, then tap Confirm.');
-  String get manualEntry => _t('يدوي', 'Manual');
-  String get searchMerchant => _t('ابحث بالتاجر أو الملاحظة', 'Search merchant or note');
-  String get noMatchingTransactions => _t('لا توجد عمليات مطابقة', 'No matching transactions');
-  String get type => _t('النوع', 'Type');
-  String get account => _t('البطاقة/الحساب', 'Card/account');
-  String get amount => _t('المبلغ', 'Amount');
-  String get amountUnclear => _t('المبلغ غير واضح', 'Amount unclear');
-  String get currency => _t('العملة', 'Currency');
-  String get merchant => _t('التاجر / الجهة', 'Merchant / party');
-  String get date => _t('التاريخ', 'Date');
-  String get time => _t('الوقت', 'Time');
-  String get note => _t('ملاحظة', 'Note');
-  String get invalidAmount => _t('أدخل مبلغاً صحيحاً أكبر من صفر', 'Enter a valid amount greater than zero');
-  String get countAsSpending => _t('احتسابها كإنفاق', 'Count as spending');
-  String get countDefaultForType => _t('حسب نوع العملية (افتراضي)', 'Based on type (default)');
-  String get countOverridden => _t('تم التغيير يدوياً', 'Changed manually');
-  String get confirmTransaction => _t('تأكيد العملية', 'Confirm transaction');
-  String get saveKeepInReview => _t('حفظ مع إبقائها للمراجعة', 'Save and keep in review');
-  String get rememberCategoryForMerchant =>
-      _t('استخدم هذه الفئة لهذا التاجر مستقبلاً', 'Use this category for this merchant in future');
-  String get pickCorrectAmount => _t('الرسالة فيها أكثر من مبلغ. اختر المبلغ الصحيح:', 'The message has several amounts. Pick the right one:');
-  String get viewPossibleOriginal => _t('عرض العملية المشابهة', 'View the similar transaction');
-  String get viewLinkedPurchase => _t('عرض عملية الشراء المرتبطة', 'View linked purchase');
-  String get parsingDetails => _t('تفاصيل القراءة', 'Parsing details');
-  String get source => _t('المصدر', 'Source');
-  String get sourceSms => _t('رسالة نصية', 'SMS');
-  String get sourceManual => _t('إدخال يدوي', 'Manual entry');
-  String get sender => _t('المرسل', 'Sender');
-  String get reference => _t('المرجع', 'Reference');
-  String get feeInMessage => _t('رسوم مذكورة', 'Fee mentioned');
-  String get sarEquivalent => _t('ما يعادل بالريال', 'SAR equivalent');
-  String get timeSource => _t('مصدر الوقت', 'Time source');
-  String get smsReceived => _t('وصول الرسالة', 'SMS received');
-  String get confidence => _t('درجة الثقة', 'Confidence');
-  String get parserVersion => _t('إصدار المحلل', 'Parser version');
-  String get edited => _t('معدّلة يدوياً', 'Edited by you');
-  String get redactedExcerpt => _t('مقتطف من الرسالة (الأرقام الحساسة مخفية)', 'Message excerpt (sensitive numbers hidden)');
-  String get deleteTxnQ => _t('حذف العملية؟', 'Delete transaction?');
-  String get ignoreTxnQ => _t('تجاهل هذه العملية؟', 'Ignore this transaction?');
-  String get ignoreTxnBody => _t('ستُحذف ولن تُضاف مجدداً عند إعادة فحص الرسائل.',
-      'It will be removed and not re-added when messages are rescanned.');
-  String get txnRecordedTitle => _t('تم تسجيل عملية', 'Transaction recorded');
-  String txnRecordedAt(String amount, String merchant) => _t('$amount لدى $merchant', '$amount at $merchant');
-  String txnsRecorded(int n) => _t('تم تسجيل $n عمليات جديدة', '$n new transactions recorded');
-  String get noNewTransactions => _t('لا توجد عمليات جديدة', 'No new transactions');
-  String newTransactionsSaved(int n) => _t('تم حفظ $n عملية جديدة', '$n new transaction(s) saved');
-  String maxPerDay(String v) => _t('الأعلى: $v', 'Max: $v');
-  String chartSemantics(String total, int days) =>
-      _t('مخطط الإنفاق اليومي، الإجمالي $total خلال $days يوم', 'Daily spending chart, total $total over $days days');
-  String expenseCategoryName(ExpenseCategory c) {
-    if (c.name != null && c.name!.isNotEmpty) return c.name!;
-    return switch (c.nameKey) {
-      'food' => _t('مطاعم ومشروبات', 'Food & drinks'),
-      'groceries' => _t('بقالة', 'Groceries'),
-      'transport' => _t('مواصلات', 'Transport'),
-      'shopping' => _t('تسوق', 'Shopping'),
-      'bills' => _t('فواتير', 'Bills'),
-      'entertainment' => _t('ترفيه', 'Entertainment'),
-      'health' => _t('صحة', 'Health'),
-      'other' => _t('أخرى', 'Other'),
-      _ => _t('فئة', 'Category'),
-    };
-  }
-
-  String txnTypeLabel(TxnType t) => switch (t) {
-        TxnType.cardPurchase => _t('شراء بالبطاقة', 'Card purchase'),
-        TxnType.onlinePurchase => _t('شراء عبر الإنترنت', 'Online purchase'),
-        TxnType.billPayment => _t('سداد فاتورة', 'Bill payment'),
-        TxnType.refund => _t('استرداد', 'Refund'),
-        TxnType.reversal => _t('عكس / إلغاء عملية', 'Reversal / cancellation'),
-        TxnType.transferOut => _t('حوالة صادرة', 'Outgoing transfer'),
-        TxnType.transferIn => _t('حوالة واردة', 'Incoming transfer'),
-        TxnType.atmWithdrawal => _t('سحب من الصراف', 'ATM withdrawal'),
-        TxnType.bankFee => _t('رسوم بنكية', 'Bank fee'),
-        TxnType.cardPayment => _t('سداد البطاقة الائتمانية', 'Credit card payment'),
-        TxnType.income => _t('دخل / إيداع', 'Income / deposit'),
-        TxnType.unknown => _t('عملية غير معروفة', 'Unknown transaction'),
-      };
-
-  String tsSourceLabel(TimestampSource s) => switch (s) {
-        TimestampSource.message => _t('من نص الرسالة', 'From message text'),
-        TimestampSource.messageDateOnly => _t('التاريخ من الرسالة، والوقت من وصولها', 'Date from message, time from arrival'),
-        TimestampSource.smsFallback => _t('وقت وصول الرسالة (بديل)', 'SMS arrival time (fallback)'),
-        TimestampSource.manual => _t('أدخلته يدوياً', 'Entered by you'),
-      };
-
-  String reviewReasonLabel(String code) => switch (code) {
-        'ambiguous_amount' => _t('الرسالة تحتوي أكثر من مبلغ', 'The message contains several amounts'),
-        'no_amount' => _t('لم يتم التعرف على المبلغ', 'Amount not recognized'),
-        'unknown_type' => _t('نوع العملية غير واضح', 'Transaction type unclear'),
-        'weak_type' => _t('النوع مستنتج من كلمات عامة', 'Type guessed from generic wording'),
-        'low_confidence' => _t('ثقة منخفضة في القراءة', 'Low parsing confidence'),
-        'possible_duplicate' => _t('قد تكون مكررة لعملية مسجلة', 'May duplicate a recorded transaction'),
-        'unlinked_reversal' => _t('عكس عملية لم يُعثر على أصلها', 'Reversal without a matching original'),
-        _ => code,
-      };
-
-  // ---- SMS ----
-  String get smsUnavailable =>
-      _t('قراءة الرسائل غير متاحة في هذه النسخة أو هذا الجهاز. تقدر تضيف العمليات يدوياً، أو تثبّت النسخة الكاملة.',
-          'SMS reading is not available in this version or on this device. Add transactions manually, or install the full version.');
-  String get smsActive => _t('تتم معالجة الرسائل المالية الجديدة على جهازك.', 'New financial messages are processed on your device.');
-  String get smsOnboardTitle => _t('سجّل مصاريفك تلقائياً من رسائل البنك', 'Track spending from bank SMS');
-  String get smsOnboardBody => _t(
-      'يمكن لترتيب قراءة رسائل البنك على جهازك فقط لاستخراج عمليات الشراء. لا تُرفع أي رسالة، ويتم تجاهل رموز التحقق والرسائل غير المالية. القراءة معطلة حتى تفعّلها.',
-      'Tarteeb can read bank messages on your device only to extract purchases. Nothing is uploaded, and verification codes and non-financial messages are ignored. Off until you enable it.');
-  String get smsDeniedBody => _t(
-      'تم رفض إذن الرسائل. لتفعيله افتح إعدادات التطبيق ← الأذونات ← الرسائل القصيرة. الإدخال اليدوي يعمل دائماً.',
-      'SMS permission was denied. To enable it, open App settings → Permissions → SMS. Manual entry always works.');
-  String get smsRevokedTitle => _t('تم إيقاف إذن الرسائل', 'SMS permission was turned off');
-  String get smsRevokedBody => _t(
-      'معالجة الرسائل الجديدة متوقفة لأن الإذن أُلغي من إعدادات النظام.',
-      'New-message processing is paused because the permission was revoked in system settings.');
-  String get openAppSettings => _t('إعدادات التطبيق', 'App settings');
-  String get importSmsHistory => _t('استيراد الرسائل السابقة', 'Import past messages');
-  String get importSmsHistoryHint => _t('فحص الرسائل خلال فترة تختارها', 'Scan messages in a period you choose');
-  String get processNewSms => _t('معالجة الرسائل الجديدة', 'Process new messages');
-  String get processNewSmsHint => _t('تسجيل عمليات البطاقة تلقائياً عند وصول رسالة البنك', 'Record card transactions automatically when a bank SMS arrives');
-  String get enableNewSmsTitle => _t('معالجة الرسائل الجديدة؟', 'Process new messages?');
-  String get enableNewSmsBody => _t(
-      'سيطلب التطبيق إذن قراءة واستقبال الرسائل. تتم المعالجة على جهازك فقط، ويمكنك الإيقاف في أي وقت. إذا أُغلق التطبيق قسراً فلن تصل الرسائل حتى تفتحه، وعندها يستعيد ما فاته.',
-      'The app will ask for permission to read and receive SMS. Processing happens on your device only and you can turn it off anytime. If the app is force-stopped, messages are not received until you open it again; it then recovers what it missed.');
-  String get permissionDenied => _t('لم يتم منح الإذن', 'Permission not granted');
-  String get smsExplainTitle => _t('كيف يعمل استيراد الرسائل', 'How message import works');
-  List<String> get smsExplainPoints => isArabic
-      ? const [
-          'يتم الفحص على جهازك فقط، ولا تُرسل الرسائل أو العمليات لأي جهة.',
-          'تُقرأ الرسائل المالية فقط. رموز التحقق والرسائل الأخرى يتم تجاهلها ولا تُحفظ.',
-          'نحفظ أقل قدر من البيانات: المبلغ، التاجر، التاريخ، وآخر 4 أرقام فقط من البطاقة.',
-          'ستراجع النتائج قبل الحفظ، والعناصر غير المؤكدة تذهب إلى قائمة المراجعة.',
-          'الاستيراد المتكرر لا ينشئ عمليات مكررة.',
-        ]
-      : const [
-          'Scanning happens on your device only. Messages and transactions are never sent anywhere.',
-          'Only financial messages are read. Verification codes and other messages are ignored and not stored.',
-          'Minimal data is kept: amount, merchant, date and only the last 4 digits of the card.',
-          'You review the results before saving; uncertain items go to the review queue.',
-          'Importing again never creates duplicates.',
-        ];
-  String get smsPermissionTitle => _t('إذن قراءة الرسائل', 'SMS read permission');
-  String get smsPermissionBody => _t(
-      'يحتاج الاستيراد إلى إذن قراءة الرسائل القصيرة. سيظهر طلب النظام الآن.',
-      'Importing needs permission to read SMS. The system prompt will appear now.');
-  String get grantPermission => _t('منح الإذن', 'Grant permission');
-  String get checkAgain => _t('تحقق مرة أخرى', 'Check again');
-  String get manualStillWorks => _t('يمكنك دائماً إضافة العمليات يدوياً.', 'You can always add transactions manually.');
-  String get chooseRange => _t('اختر فترة الاستيراد', 'Choose the import period');
-  String lastNDays(int n) => _t('آخر $n يوماً', 'Last $n days');
-  String get scanMessages => _t('فحص الرسائل', 'Scan messages');
-  String get scanLocalNote => _t('يتم الفحص محلياً. لن يُحفظ شيء قبل موافقتك.', 'Scanning is local. Nothing is saved until you confirm.');
-  String scanningProgress(int n) => _t('جارٍ الفحص… تم فحص $n رسالة', 'Scanning… $n messages checked');
-  String get messagesScanned => _t('الرسائل المفحوصة', 'Messages scanned');
-  String get transactionsRecognized => _t('عمليات تم التعرف عليها', 'Transactions recognized');
-  String get duplicatesSkipped => _t('مكررة تم تخطيها', 'Duplicates skipped');
-  String get itemsNeedingReview => _t('تحتاج مراجعة', 'Need review');
-  String get notTransactions => _t('رسائل ليست عمليات (تم تجاهلها)', 'Not transactions (ignored)');
-  String get nothingToImport => _t('لا توجد عمليات جديدة للاستيراد', 'No new transactions to import');
-  String get nothingToImportBody => _t(
-      'قد تكون الرسائل مستوردة مسبقاً، أو بصيغة غير مدعومة بعد.',
-      'Messages may already be imported, or be in a format not supported yet.');
-  String readyToImport(int n) => _t('جاهزة للاستيراد ($n)', 'Ready to import ($n)');
-  String importAsReview(int n) => _t('ستُضاف للمراجعة ($n)', 'Will be added for review ($n)');
-  String importN(int n) => _t('استيراد $n', 'Import $n');
-  String get importDone => _t('اكتمل الاستيراد', 'Import complete');
-  String get saved => _t('تم حفظها', 'Saved');
-  String get alsoProcessNew => _t('معالجة الرسائل الجديدة أيضاً', 'Also process new messages');
-  String get smsSection => _t('الرسائل القصيرة', 'SMS');
-  String get smsReadPermission => _t('إذن قراءة الرسائل', 'Read SMS permission');
-  String get smsReceivePermission => _t('إذن استقبال الرسائل', 'Receive SMS permission');
-  String get rescanRecent => _t('إعادة فحص الرسائل الأخيرة', 'Rescan recent messages');
-  String get rescanRecentHint => _t('يستعيد العمليات الفائتة دون تكرار', 'Recovers missed transactions without duplicates');
-  String get rescanUnavailable => _t('فعّل معالجة الرسائل الجديدة أولاً', 'Enable new-message processing first');
-  String get revokeHint => _t('لإلغاء الأذونات أو مراجعتها', 'To review or revoke permissions');
-
 
   // ---- quick capture ----
   String get quickAdd => _t('إضافة سريعة', 'Quick add');
@@ -661,22 +534,11 @@ class S {
       : const ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][i];
   String get categoriesSection => _t('الفئات', 'Categories');
   String get taskCategories => _t('فئات المهام', 'Task categories');
-  String get expenseCategories => _t('فئات المصاريف', 'Expense categories');
   String get newCategory => _t('فئة جديدة', 'New category');
   String get editCategory => _t('تعديل الفئة', 'Edit category');
   String get categoriesHint => _t('اضغط للتعديل، واسحب المقبض لإعادة الترتيب.', 'Tap to edit; drag the handle to reorder.');
   String deleteCategoryQ(String n) => _t('حذف "$n"؟', 'Delete "$n"?');
   String get deleteTaskCategoryBody => _t('ستبقى المهام لكن بدون فئة.', 'Tasks are kept without a category.');
-  String get deleteExpenseCategoryBody =>
-      _t('ستبقى العمليات لكن بدون فئة، وتُحذف قواعد التجار المرتبطة.', 'Transactions are kept uncategorized; related merchant rules are removed.');
-  String get merchantRules => _t('قواعد التجار', 'Merchant rules');
-  String get merchantRulesHint => _t(
-      'عند احتواء اسم التاجر على النص المحدد، تُصنّف العمليات الجديدة تلقائياً. لا تغيّر القواعد العمليات السابقة.',
-      'When a merchant name contains the text, new transactions get the category automatically. Rules never change past transactions.');
-  String get newRule => _t('قاعدة جديدة', 'New rule');
-  String get merchantContains => _t('اسم التاجر يحتوي على', 'Merchant contains');
-  String get noRules => _t('لا توجد قواعد', 'No rules');
-  String get deleteRuleQ => _t('حذف القاعدة؟', 'Delete rule?');
   String get notifications => _t('التنبيهات', 'Notifications');
   String get notificationPermission => _t('إذن الإشعارات', 'Notification permission');
   String get exactReminders => _t('تذكيرات في الوقت المحدد', 'On-time reminders');
@@ -684,50 +546,29 @@ class S {
   String get exactOff => _t('غير مفعّلة؛ قد تتأخر التذكيرات بضع دقائق', 'Off; reminders may arrive a few minutes late');
   String get taskRemindersSetting => _t('تذكيرات المهام', 'Task reminders');
   String get habitRemindersSetting => _t('تذكيرات العادات', 'Habit reminders');
-  String get txnNotificationsSetting => _t('إشعار عند تسجيل عملية', 'Notify when a transaction is recorded');
   String get permGranted => _t('ممنوح', 'Granted');
   String get permNotGranted => _t('غير ممنوح', 'Not granted');
   String get permBlocked => _t('مرفوض – يمكن تغييره من إعدادات التطبيق', 'Denied – change it in App settings');
   String get permUnavailable => _t('غير متاح', 'Unavailable');
   String get dataSection => _t('البيانات والنسخ الاحتياطي', 'Data & backup');
   String get exportBackup => _t('تصدير نسخة احتياطية', 'Export backup');
-  String get exportBackupHint => _t('ملف JSON للمهام والعادات', 'JSON file with tasks and habits');
+  String get exportBackupHint => _t('ملف واحد فيه كل بياناتك', 'One file with all your data');
   String get exportContentsBody => _t(
-      'تتضمن النسخة المهام والعادات. البيانات المالية غير مضمّنة افتراضياً؛ إذا ضمّنتها فستُشفّر بكلمة مرور (بدون نصوص الرسائل).',
-      'The backup contains tasks and habits. Financial data is excluded by default; if included it is encrypted with a password (no SMS text).');
-  String get includeFinanceEncrypted => _t('مع البيانات المالية (مشفرة)', 'Include finance (encrypted)');
-  String get tasksAndHabitsOnly => _t('المهام والعادات فقط', 'Tasks & habits only');
-  String get setBackupPassword => _t('كلمة مرور النسخة', 'Backup password');
-  String get backupPasswordHint => _t(
-      'تُستخدم لتشفير البيانات المالية. لا يمكن استعادتها إذا نسيتها.',
-      'Used to encrypt financial data. It cannot be recovered if forgotten.');
-  String get passwordTooShort => _t('8 أحرف على الأقل', 'At least 8 characters');
-  String get passwordsDontMatch => _t('كلمتا المرور غير متطابقتين', 'Passwords do not match');
+      'تتضمن النسخة المهام والعادات والتذكيرات المتكررة والإعدادات. مواعيد تقويم الجوال تبقى في التقويم نفسه.',
+      'The backup contains tasks, habits, repeating reminders and settings. Phone calendar appointments stay in the calendar itself.');
   String get backupSaved => _t('تم حفظ النسخة الاحتياطية', 'Backup saved');
   String get backupNotSaved => _t('لم يتم حفظ الملف', 'File was not saved');
   String get backupFailed => _t('تعذر إنشاء النسخة', 'Could not create the backup');
   String get restoreBackup => _t('استعادة نسخة احتياطية', 'Restore backup');
   String get restoreBackupHint => _t('سيتم التحقق من الملف قبل أي تغيير', 'The file is validated before anything changes');
   String backupInvalid(String code) => _t('ملف غير صالح ولم يتغير شيء ($code)', 'Invalid file; nothing was changed ($code)');
-  String get enterBackupPassword => _t('كلمة مرور البيانات المالية', 'Finance data password');
-  String get leaveEmptyToSkipFinance => _t('اتركها فارغة لتخطي البيانات المالية', 'Leave empty to skip financial data');
-  String get wrongPasswordOrCorrupt =>
-      _t('كلمة المرور خاطئة أو البيانات تالفة. لم يتغير شيء.', 'Wrong password or corrupted data. Nothing was changed.');
   String previewLine(String label, int n) => '$label: $n';
   String get restoreConfirmTitle => _t('استبدال البيانات الحالية؟', 'Replace current data?');
   String get restoreReplacesTasksHabits =>
-      _t('سيتم استبدال كل المهام والعادات الحالية. البيانات المالية لن تتغير.', 'All current tasks and habits will be replaced. Financial data is unchanged.');
-  String get restoreReplacesAll =>
-      _t('سيتم استبدال المهام والعادات والبيانات المالية الحالية.', 'Current tasks, habits and financial data will be replaced.');
+      _t('سيتم استبدال كل المهام والعادات والتذكيرات الحالية. مواعيد التقويم لن تتغير.',
+          'All current tasks, habits and reminders will be replaced. Calendar appointments are not changed.');
   String get restoreDone => _t('تمت الاستعادة', 'Restore complete');
   String get restoreFailedUnchanged => _t('فشلت الاستعادة ولم تتغير بياناتك', 'Restore failed; your data was not changed');
-  String get deleteFinanceTitle => _t('حذف البيانات المالية', 'Delete financial data');
-  String get deleteFinanceHint => _t('العمليات والقواعد فقط؛ تبقى المهام والعادات', 'Transactions and rules only; tasks and habits stay');
-  String get deleteFinanceBody => _t(
-      'سيتم حذف كل العمليات المستوردة واليدوية وقواعد التجار وعلامات التجاهل. لن تتأثر المهام والعادات. لا يمكن التراجع.',
-      'All imported and manual transactions, merchant rules and ignore markers will be deleted. Tasks and habits are not affected. This cannot be undone.');
-  String get deleteFinanceConfirm => _t('حذف نهائياً', 'Delete permanently');
-  String get financeDeleted => _t('تم حذف البيانات المالية', 'Financial data deleted');
   String get addSampleData => _t('إضافة بيانات تجريبية', 'Add sample data');
   String get addSampleDataHint => _t('مهام وعادات بأسماء عامة يمكن حذفها', 'Generic tasks and habits you can remove');
   String get removeSampleData => _t('حذف البيانات التجريبية', 'Remove sample data');
@@ -735,6 +576,6 @@ class S {
       _t('ستُحذف المهام والعادات التجريبية فقط.', 'Only the sample tasks and habits will be removed.');
   String get privacy => _t('الخصوصية', 'Privacy');
   String get privacyText => _t(
-      'ترتيب يعمل بدون إنترنت وبدون حساب. لا توجد إعلانات أو تحليلات أو خدمات ذكاء اصطناعي سحابية. تُحلَّل الرسائل على جهازك فقط ولا تُحفظ نصوصها؛ نحتفظ بالحد الأدنى من بيانات العملية وآخر 4 أرقام من البطاقة. البيانات المالية مستبعدة من النسخ الاحتياطي التلقائي للنظام.',
-      'Tarteeb works offline with no account. No ads, analytics or cloud AI. Messages are parsed on your device and their text is not stored; only minimal transaction data and the last 4 card digits are kept. Financial data is excluded from automatic system backups.');
+      'ترتيب يعمل بدون إنترنت وبدون حساب. لا توجد إعلانات أو تحليلات أو خدمات ذكاء اصطناعي سحابية. فهم الكلام والنصوص يتم على جهازك. ترتيب يضيف مواعيد جديدة لتقويمك فقط ولا يعدّل أو يحذف مواعيدك الموجودة أبداً.',
+      'Tarteeb works offline with no account. No ads, analytics or cloud AI. Text understanding happens on your device. Tarteeb only adds new appointments to your calendar and never changes or deletes existing ones.');
 }

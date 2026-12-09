@@ -89,7 +89,7 @@ class DemoData {
 
     const sunTueThu = (1 << 0) | (1 << 2) | (1 << 4);
     final demoHabits = <(String, String, int, int?)>[
-      (t('تسجيل المصاريف', 'Record expenses'), 'wallet', kAllWeekdaysMask, 21 * 60),
+      (t('شرب الموية', 'Drink water'), 'water', kAllWeekdaysMask, 21 * 60),
       (t('الرياضة', 'Exercise'), 'fitness', sunTueThu, null),
       (t('القراءة', 'Read'), 'book', kAllWeekdaysMask, null),
       (t('النوم في الوقت المحدد', 'Sleep on time'), 'bed', kAllWeekdaysMask, null),

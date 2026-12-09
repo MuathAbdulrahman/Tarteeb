@@ -61,24 +61,17 @@ jobs:
           mkdir -p ~/.android
           cp android/ci/debug.keystore ~/.android/debug.keystore
 
-      - name: Build release APK
+      # One APK per processor type keeps the download small (~20 MB instead of ~57 MB).
+      - name: Build release APKs
         shell: bash
-        run: flutter build apk --release 2>&1 | tee ci-logs/build.txt
+        run: flutter build apk --release --split-per-abi --build-name 1.1.0 --build-number ${{ github.run_number }} 2>&1 | tee ci-logs/build.txt
 
-      - name: Name the APK
-        run: cp build/app/outputs/flutter-apk/app-release.apk "tarteeb-${{ github.run_number }}.apk"
-
-      # Second APK without SMS permissions: installs without the Play Protect
-      # block. Same package and signature, so either can replace the other.
-      - name: Build variant without SMS
-        shell: bash
+      - name: Name the APKs
         run: |
-          cp android/app/src/main/AndroidManifest.xml /tmp/manifest-full.xml
-          sed -i '/SMS-START/,/SMS-END/d' android/app/src/main/AndroidManifest.xml
-          if grep -q 'READ_SMS\|RECEIVE_SMS\|SmsReceiver' android/app/src/main/AndroidManifest.xml; then echo 'SMS still declared'; exit 1; fi
-          flutter build apk --release 2>&1 | tee ci-logs/build-nosms.txt
-          cp build/app/outputs/flutter-apk/app-release.apk "tarteeb-${{ github.run_number }}-no-sms.apk"
-          cp /tmp/manifest-full.xml android/app/src/main/AndroidManifest.xml
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "tarteeb-${{ github.run_number }}.apk"
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk "tarteeb-${{ github.run_number }}-old-phones.apk"
+          ls -la tarteeb-*.apk
+          sha256sum tarteeb-*.apk | tee checksums.txt
 
       - uses: actions/upload-artifact@v4
         with:
@@ -91,12 +84,13 @@ jobs:
           tag_name: build-${{ github.run_number }}
           name: Tarteeb build ${{ github.run_number }}
           prerelease: true
-          files: tarteeb-*.apk
+          files: |
+            tarteeb-*.apk
+            checksums.txt
           body: |
             Tests: ${{ steps.tests.outcome }}
-            tarteeb-N-no-sms.apk: everything except reading bank SMS. Installs normally (no Play Protect block).
-            tarteeb-N.apk: full version with SMS expenses. Play Protect blocks it unless scanning is paused during install.
-            Both use the same package and signature: installing one over the other keeps your data.
+            tarteeb-N.apk: for almost all phones (64-bit). Install over the previous version; your data stays.
+            tarteeb-N-old-phones.apk: only if the first one says it is not compatible (older 32-bit phones).
 
       - name: Report test result
         if: steps.tests.outcome == 'failure'

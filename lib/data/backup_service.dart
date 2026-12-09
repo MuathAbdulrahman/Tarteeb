@@ -11,7 +11,8 @@ const int kBackupVersion = 1;
 class BackupException implements Exception {
   /// Machine code, localized by the UI: 'not_json', 'wrong_format',
   /// 'newer_version', 'invalid_table:<name>', 'invalid_reference:<name>',
-  /// 'duplicate_id:<name>', 'finance_invalid'.
+  /// 'duplicate_id:<name>'. A 'finance' section from older
+  /// versions is ignored.
   final String code;
   BackupException(this.code);
   @override
@@ -79,52 +80,18 @@ final Map<String, Map<String, _Check>> _coreSchema = {
   },
   'habit_schedules': {'id': _int, 'habit_id': _int, 'effective_from': _day, 'weekday_mask': _mask},
   'habit_completions': {'habit_id': _int, 'day': _day, 'created_at': _int},
+  'interval_reminders': {
+    'id': _int,
+    'title': _nonEmpty,
+    'interval_min': (v) => v is int && v >= 5 && v <= 720,
+    'start_min': (v) => v is int && v >= 0 && v < 1440,
+    'end_min': (v) => v is int && v > 0 && v <= 1440,
+    'weekday_mask': _mask,
+    'enabled': _b01,
+    'created_at': _int,
+  },
 };
 
-final Map<String, Map<String, _Check>> _financeSchema = {
-  'expense_categories': {
-    'id': _int,
-    'name_key': _strN,
-    'name': _strN,
-    'icon': _str,
-    'color': _int,
-    'sort_order': _int,
-  },
-  'merchant_rules': {'id': _int, 'pattern': _nonEmpty, 'category_id': _int},
-  'fin_txns': {
-    'id': _int,
-    'source': (v) => _oneOf(v, ['sms', 'manual']),
-    'status': (v) => _oneOf(v, ['confirmed', 'needsReview']),
-    'type': _nonEmpty,
-    'amount_minor': _intN,
-    'currency': (v) => v is String && RegExp(r'^[A-Z]{3}$').hasMatch(v),
-    'sar_amount_minor': _intN,
-    'fee_minor': _intN,
-    'merchant': _str,
-    'category_id': _intN,
-    'note': _str,
-    'txn_at': _int,
-    'ts_source': _str,
-    'sms_at': _intN,
-    'sender': _str,
-    'account_last4': (v) => v is String && v.length <= 4,
-    'reference': _str,
-    'confidence': _int,
-    'parser_version': _str,
-    'source_key': _str,
-    'body_key': _str,
-    'fingerprint': _str,
-    'duplicate_of_id': _intN,
-    'linked_txn_id': _intN,
-    'user_edited': _b01,
-    'count_override': (v) => v == null || _b01(v),
-    'review_reason': _str,
-    'candidates': _str,
-    'created_at': _int,
-    'updated_at': _int,
-  },
-  'ignored_sources': {'source_key': _nonEmpty, 'created_at': _int},
-};
 
 List<Map<String, Object?>> _validateTable(Object? raw, String name, Map<String, _Check> schema) {
   if (raw is! List) throw BackupException('invalid_table:$name');
@@ -156,22 +123,14 @@ void _checkRefs(List<Map<String, Object?>> rows, String field, Set<Object?> vali
 
 class CoreBackup {
   final Map<String, List<Map<String, Object?>>> tables;
-  final Map<String, Object?>? financeEnvelope;
   final String createdAt;
-  CoreBackup(this.tables, this.financeEnvelope, this.createdAt);
+  CoreBackup(this.tables, this.createdAt);
 
   int count(String table) => tables[table]?.length ?? 0;
 }
 
-class FinanceBackup {
-  final Map<String, List<Map<String, Object?>>> tables;
-  FinanceBackup(this.tables);
-  int count(String table) => tables[table]?.length ?? 0;
-}
-
-/// Versioned JSON backups. Tasks/habits are plain JSON. Financial data is
-/// optional, never includes SMS bodies or excerpts, and is only stored
-/// encrypted (AES-256-GCM with a password-derived key; see native side).
+/// Versioned JSON backups of tasks, habits and repeating reminders. Phone
+/// calendar events are not included; they live in the calendar itself.
 class BackupService {
   final AppDatabase db;
   BackupService(this.db);
@@ -185,8 +144,8 @@ class BackupService {
     'habits',
     'habit_schedules',
     'habit_completions',
+    'interval_reminders',
   ];
-  static const financeTables = ['expense_categories', 'merchant_rules', 'fin_txns', 'ignored_sources'];
 
   Future<Map<String, Object?>> exportCore() async {
     final data = <String, Object?>{};
@@ -214,18 +173,6 @@ class BackupService {
     };
   }
 
-  /// Plain finance payload (to be encrypted before it leaves the device).
-  Future<String> exportFinancePayload() async {
-    final data = <String, Object?>{'version': kBackupVersion};
-    for (final t in financeTables) {
-      final rows = await db.fin.query(t);
-      final schema = _financeSchema[t]!;
-      data[t] = [
-        for (final r in rows) {for (final k in schema.keys) k: r[k]}
-      ];
-    }
-    return jsonEncode(data);
-  }
 
   /// Parses and fully validates a backup file. Throws [BackupException];
   /// never touches the database.
@@ -260,38 +207,10 @@ class BackupService {
     for (final c in tables['habit_completions']!) {
       if (!seen.add('${c['habit_id']}|${c['day']}')) throw BackupException('duplicate_id:habit_completions');
     }
-    Map<String, Object?>? env;
-    final fin = decoded['finance'];
-    if (fin != null) {
-      if (fin is! Map) throw BackupException('finance_invalid');
-      env = fin.map((k, v) => MapEntry(k.toString(), v));
-    }
-    return CoreBackup(tables, env, (decoded['createdAt'] as String?) ?? '');
+    return CoreBackup(tables, (decoded['createdAt'] as String?) ?? '');
   }
 
-  static FinanceBackup parseFinance(String text) {
-    Object? decoded;
-    try {
-      decoded = jsonDecode(text);
-    } catch (_) {
-      throw BackupException('finance_invalid');
-    }
-    if (decoded is! Map) throw BackupException('finance_invalid');
-    final tables = <String, List<Map<String, Object?>>>{};
-    try {
-      for (final t in financeTables) {
-        tables[t] = _validateTable(decoded[t] ?? const [], t, _financeSchema[t]!);
-      }
-      final catIds = tables['expense_categories']!.map((r) => r['id']).toSet();
-      _checkRefs(tables['merchant_rules']!, 'category_id', catIds, 'merchant_rules');
-      _checkRefs(tables['fin_txns']!, 'category_id', catIds, 'fin_txns', nullable: true);
-    } on BackupException {
-      throw BackupException('finance_invalid');
-    }
-    return FinanceBackup(tables);
-  }
-
-  /// Replaces all tasks and habits in one transaction. Any failure rolls back
+  /// Replaces all tasks, habits and repeating reminders in one transaction. Any failure rolls back
   /// and leaves current data untouched.
   Future<void> restoreCore(CoreBackup b) async {
     await db.main.transaction((tx) async {
@@ -299,19 +218,6 @@ class BackupService {
         await tx.delete(t);
       }
       for (final t in coreTables) {
-        for (final row in b.tables[t]!) {
-          await tx.insert(t, row, conflictAlgorithm: ConflictAlgorithm.abort);
-        }
-      }
-    });
-  }
-
-  Future<void> restoreFinance(FinanceBackup b) async {
-    await db.fin.transaction((tx) async {
-      for (final t in financeTables.reversed) {
-        await tx.delete(t);
-      }
-      for (final t in financeTables) {
         for (final row in b.tables[t]!) {
           await tx.insert(t, row, conflictAlgorithm: ConflictAlgorithm.abort);
         }
