@@ -30,6 +30,16 @@ Record pass/fail and the Android version / phone model.
 - [ ] Add the «ترتيب · يومي» widget: shows next appointment, free time, tasks; «تكلّم» opens voice quick add; «اكتب» opens quick add; tapping the card opens the app.
 - [ ] Widget updates after completing a task in the app and after an appointment ends.
 
+## Phase 3 (build 11+)
+- [ ] Quick add «جوازي ينتهي 15 مارس 2027» → «لا يفوتك» card → saved; Tools → «لا يفوتك» shows days left.
+- [ ] Set an item to expire in 8 days with "7 days before": reminder arrives tomorrow at 9:00.
+- [ ] «جددته» moves the expiry date; «ما يحتاج تذكير بعد» stops reminders.
+- [ ] «جهزني للسفر بكرة» → creates «جهّزني: سفر» due tomorrow with all items as subtasks.
+- [ ] Edit / add a checklist in Tools → «جهّزني»; say «جهزني لـ<name>».
+- [ ] «بانتظار رد أحمد على العرض الأحد» → task waiting on أحمد, follow-up Sunday; shows in «بانتظار» and on My Day that day.
+- [ ] «تابعت» moves the follow-up 3 days; «وصل» completes it.
+- [ ] Share a WhatsApp message → «أضف لترتيب» opens quick add with the text; select text in any app → «ترتيب» in the menu does the same.
+
 ## Tasks, calendar, habits
 - [ ] Circle tap completes only; card tap opens details; undo works.
 - [ ] Completing a task with open subtasks asks first.
