@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:sqflite/sqflite.dart';
 
+import '../capture/recurrence.dart';
 import '../core/day.dart';
 import 'database.dart';
 
@@ -62,6 +63,8 @@ final Map<String, Map<String, _Check>> _coreSchema = {
     'updated_at': _int,
     'completed_at': _intN,
     'is_demo': _b01,
+    'repeat': (v) => v == null || (v is String && decodeRecurrence(v) != null),
+    'series_id': _intN,
   },
   'subtasks': {'id': _int, 'task_id': _int, 'title': _str, 'done': _b01, 'sort_order': _int},
   'task_updates': {'id': _int, 'task_id': _int, 'body': _str, 'created_at': _int},

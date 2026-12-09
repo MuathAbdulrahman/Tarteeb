@@ -13,6 +13,10 @@ int intervalReminderId(int id) => id * 10 + 3;
 /// side replaces everything it had with this list, so cancelling (task done,
 /// deleted, reminder cleared) and rescheduling (time edited) are the same
 /// operation.
+/// Fixed ids for the two summaries (far above task/habit/reminder ids).
+const int kBriefMorningId = 2000000001;
+const int kBriefEveningId = 2000000002;
+
 List<ReminderSpec> planReminders({
   required List<TaskItem> tasks,
   required List<HabitWithData> habits,
@@ -23,8 +27,20 @@ List<ReminderSpec> planReminders({
   required String Function(Habit) habitBody,
   List<IntervalReminder> intervalReminders = const [],
   String Function(IntervalReminder)? intervalBody,
+  int? briefMorningAt,
+  int? briefEveningAt,
+  String briefTitle = '',
 }) {
   final out = <ReminderSpec>[];
+  // Day summaries: the text is written on the phone when they fire.
+  if (briefMorningAt != null) {
+    out.add(ReminderSpec(
+        id: kBriefMorningId, title: briefTitle, body: '', kind: 'weekly', minutes: briefMorningAt, weekdayMask: 0x7F, brief: 'morning'));
+  }
+  if (briefEveningAt != null) {
+    out.add(ReminderSpec(
+        id: kBriefEveningId, title: briefTitle, body: '', kind: 'weekly', minutes: briefEveningAt, weekdayMask: 0x7F, brief: 'evening'));
+  }
   final nowMs = now.millisecondsSinceEpoch;
   for (final r in intervalReminders) {
     if (r.id == null || !r.enabled || r.intervalMin < 5 || r.endMin < r.startMin) continue;

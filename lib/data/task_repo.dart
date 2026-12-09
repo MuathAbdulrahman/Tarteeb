@@ -1,5 +1,6 @@
 import 'package:sqflite/sqflite.dart';
 
+import '../capture/recurrence.dart';
 import '../core/day.dart';
 import '../domain/task_models.dart';
 
@@ -141,7 +142,8 @@ class TaskRepo {
           t.priority != before.priority ||
           t.categoryId != before.categoryId ||
           t.waitingOn != before.waitingOn ||
-          t.reminderAt != before.reminderAt;
+          t.reminderAt != before.reminderAt ||
+          t.repeat != before.repeat;
       if (otherChanged) await _log(tx, t.id!, ActivityKind.edited, '');
     });
   }
@@ -204,7 +206,66 @@ class TaskRepo {
         }
       }
       await _log(tx, t.id!, done ? ActivityKind.completed : ActivityKind.reopened, '');
+      if (t.repeat != null && t.dueDate != null) {
+        if (done) {
+          await _spawnNext(tx, t);
+        } else {
+          await _withdrawNext(tx, t);
+        }
+      }
     });
+  }
+
+  /// Completing a repeating task creates the next one (once per date).
+  Future<void> _spawnNext(Transaction tx, TaskItem t) async {
+    final next = nextOccurrence(t.repeat!, t.dueDate!);
+    if (next == null) return;
+    final series = t.seriesId ?? t.id!;
+    if (t.seriesId == null) {
+      t.seriesId = series;
+      await tx.update('tasks', {'series_id': series}, where: 'id = ?', whereArgs: [t.id]);
+    }
+    final exists = await tx.query('tasks',
+        where: 'series_id = ? AND due_date = ? AND deleted_at IS NULL', whereArgs: [series, next.toIso()]);
+    if (exists.isNotEmpty) return;
+    final now = _now();
+    final shift = next.differenceInDays(t.dueDate!);
+    int? reminder;
+    if (t.reminderAt != null) {
+      final r = DateTime.fromMillisecondsSinceEpoch(t.reminderAt!);
+      reminder = DateTime(r.year, r.month, r.day + shift, r.hour, r.minute).millisecondsSinceEpoch;
+    }
+    final n = TaskItem(
+      title: t.title,
+      categoryId: t.categoryId,
+      notes: t.notes,
+      priority: t.priority,
+      dueDate: next,
+      dueMinutes: t.dueMinutes,
+      reminderAt: reminder,
+      repeat: carryRecurrence(t.repeat!),
+      seriesId: series,
+      isDemo: t.isDemo,
+      createdAt: now,
+      updatedAt: now,
+    );
+    n.sortOrder = await _nextSortOrder(tx);
+    n.id = await tx.insert('tasks', n.toMap()..remove('id'));
+    for (var i = 0; i < t.subtasks.length; i++) {
+      await tx.insert('subtasks', {'task_id': n.id, 'title': t.subtasks[i].title, 'done': 0, 'sort_order': i});
+    }
+    await _log(tx, n.id!, ActivityKind.created, '');
+  }
+
+  /// Reopening right after completing removes the next one again, but only if
+  /// it has not been touched since it was created.
+  Future<void> _withdrawNext(Transaction tx, TaskItem t) async {
+    final next = nextOccurrence(t.repeat!, t.dueDate!);
+    if (next == null) return;
+    final series = t.seriesId ?? t.id!;
+    await tx.update('tasks', {'deleted_at': _now()},
+        where: "series_id = ? AND due_date = ? AND deleted_at IS NULL AND status != 'completed' AND created_at = updated_at",
+        whereArgs: [series, next.toIso()]);
   }
 
   Future<void> setSubtaskDone(TaskItem t, Subtask s, bool done) async {

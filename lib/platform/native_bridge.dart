@@ -1,4 +1,6 @@
 
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 
 enum PermState { granted, denied, permanentlyDenied, unavailable }
@@ -34,6 +36,9 @@ class ReminderSpec {
   /// Weekly reminders do not fire before this time (e.g. habit already done today).
   final int skipUntil;
 
+  /// 'morning' / 'evening': a day summary worded on the phone when it fires.
+  final String brief;
+
   const ReminderSpec({
     required this.id,
     required this.title,
@@ -45,6 +50,7 @@ class ReminderSpec {
     this.intervalMinutes = 0,
     this.weekdayMask = 0,
     this.skipUntil = 0,
+    this.brief = '',
   });
 
   Map<String, Object?> toMap() => {
@@ -58,6 +64,7 @@ class ReminderSpec {
         'interval': intervalMinutes,
         'mask': weekdayMask,
         'skipUntil': skipUntil,
+        'brief': brief,
       };
 }
 
@@ -65,6 +72,28 @@ class ReminderSpec {
 /// gracefully when the platform side is missing (tests, non-Android).
 class NativeBridge {
   static const _ch = MethodChannel('tarteeb/native');
+
+  final _launch = StreamController<String>.broadcast();
+
+  /// Widget buttons pressed while the app is already open.
+  Stream<String> get launchActions => _launch.stream;
+
+  NativeBridge() {
+    try {
+      _ch.setMethodCallHandler((call) async {
+        if (call.method == 'launchAction' && call.arguments is String) _launch.add(call.arguments as String);
+        return null;
+      });
+    } catch (_) {}
+  }
+
+  /// The widget button that opened the app, if any ("listen", "capture", "myday").
+  Future<String?> takeLaunchAction() => _call<String>('takeLaunchAction');
+
+  /// Tasks/habits summary for the widget and the morning/evening summary.
+  Future<void> pushSnapshot(String json) async {
+    await _call<bool>('pushSnapshot', {'json': json});
+  }
 
   Future<T?> _call<T>(String method, [Object? args]) async {
     try {

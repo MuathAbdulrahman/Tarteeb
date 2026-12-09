@@ -18,17 +18,19 @@ class AppDatabase {
     final main = await f.openDatabase(
       mainPath,
       options: OpenDatabaseOptions(
-        version: 3,
+        version: 4,
         singleInstance: !inMemory,
         onConfigure: (db) async => db.execute('PRAGMA foreign_keys = ON'),
         onCreate: (db, v) async {
           await _createMain(db);
           await _createJournal(db);
           await _createIntervalReminders(db);
+          await _addTaskRepeat(db);
         },
         onUpgrade: (db, from, to) async {
           if (from < 2) await _createJournal(db);
           if (from < 3) await _createIntervalReminders(db);
+          if (from < 4) await _addTaskRepeat(db);
         },
       ),
     );
@@ -146,6 +148,13 @@ class AppDatabase {
   }
 
   /// v3: reminders that repeat during the day ("ذكرني أشرب موية كل ساعة").
+  /// v4: repeating tasks.
+  static Future<void> _addTaskRepeat(Database db) async {
+    await db.execute('ALTER TABLE tasks ADD COLUMN repeat TEXT');
+    await db.execute('ALTER TABLE tasks ADD COLUMN series_id INTEGER');
+    await db.execute('CREATE INDEX idx_tasks_series ON tasks(series_id, due_date)');
+  }
+
   static Future<void> _createIntervalReminders(Database db) async {
     await db.execute('''
       CREATE TABLE IF NOT EXISTS interval_reminders (

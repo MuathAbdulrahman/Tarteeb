@@ -109,6 +109,9 @@ class TaskCard extends StatelessWidget {
         icon: Icons.event_outlined,
       ));
     }
+    if (t.repeat != null && due != null && !t.isCompleted) {
+      pills.add(Pill(text: tr.recurrenceText(t.repeat!), fg: p.accent, bg: p.accentSoft, icon: Icons.repeat));
+    }
     final f = t.followUpDate;
     if (f != null && !t.isCompleted) {
       pills.add(Pill(

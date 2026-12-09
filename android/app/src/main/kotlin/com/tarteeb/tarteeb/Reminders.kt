@@ -89,6 +89,7 @@ object Reminders {
             o.put("interval", (m["interval"] as? Number)?.toInt() ?: 0)
             o.put("mask", (m["mask"] as? Number)?.toInt() ?: 0)
             o.put("skipUntil", (m["skipUntil"] as? Number)?.toLong() ?: 0L)
+            o.put("brief", m["brief"] as? String ?: "")
             arr.put(o)
         }
         save(ctx, arr)
@@ -195,7 +196,18 @@ object Reminders {
 
     fun onFired(ctx: Context, id: Int) {
         val o = find(ctx, id) ?: return
-        Notifications.show(ctx, id, o.optString("title"), o.optString("body"), Notifications.CHANNEL_REMINDERS)
+        val brief = o.optString("brief")
+        if (brief.isNotEmpty()) {
+            // Morning / evening summary: worded now, from the live calendar.
+            val (title, body) = try {
+                DaySummary.briefing(ctx, brief == "morning")
+            } catch (e: Exception) {
+                Pair(o.optString("title"), o.optString("body"))
+            }
+            Notifications.show(ctx, id, title, body, Notifications.CHANNEL_BRIEFING)
+        } else {
+            Notifications.show(ctx, id, o.optString("title"), o.optString("body"), Notifications.CHANNEL_REMINDERS)
+        }
         if (o.optString("kind") != "once") {
             o.put("skipUntil", System.currentTimeMillis() + 60_000L)
             val arr = load(ctx)
@@ -225,7 +237,10 @@ class BootReceiver : BroadcastReceiver() {
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_MY_PACKAGE_REPLACED,
             Intent.ACTION_TIME_CHANGED,
-            Intent.ACTION_TIMEZONE_CHANGED -> Reminders.rescheduleAll(context)
+            Intent.ACTION_TIMEZONE_CHANGED -> {
+                Reminders.rescheduleAll(context)
+                TodayWidget.updateAll(context)
+            }
         }
     }
 }

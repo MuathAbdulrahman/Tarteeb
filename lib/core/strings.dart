@@ -143,6 +143,19 @@ class S {
       'اكتب أو قل مثلاً: «ذكرني أشرب موية كل ساعة» أو «ذكرني أتصل على أبوي بكرة 5 العصر».',
       'Type or say e.g. "remind me to drink water every hour" or "remind me to call dad tomorrow at 5pm".');
   String get addReminder => _t('إضافة تذكير', 'Add reminder');
+  // ---- free time finder ----
+  String freeQueryTitle(int minutes) =>
+      _t('أوقات فاضية تكفي ${durationText(minutes)}', 'Free times of at least ${durationText(minutes)}');
+  String get freeQueryHint => _t('اختر وقت، وبعدها اكتب أو قل وش بتسوي فيه.', 'Pick a time, then type or say what it is for.');
+  String get noFreeSlots => _t('ما لقيت وقت فاضي يكفي في هالفترة.', 'No free time that long in that period.');
+  String get freeQueryNeedsCalendar =>
+      _t('عشان ألقى لك وقت فاضي لازم تربط تقويم جوالك.', 'Connect your phone calendar so I can find free time.');
+  String slotPrefill(String when) => _t('الموعد: $when — اكتب أو قل عنوانه', 'Appointment: $when — type or say what it is');
+  String get daySummaries => _t('ملخص يومك', 'Day summaries');
+  String get morningSummary => _t('ملخص الصبح', 'Morning summary');
+  String get eveningSummary => _t('ملخص المسا', 'Evening summary');
+  String get morningSummaryHint => _t('مواعيد اليوم ووقتك الفاضي ومهامك', "Today's appointments, free time and tasks");
+  String get eveningSummaryHint => _t('وش عندك بكرة', 'What is on tomorrow');
   String get remindersOff => _t('موقفة من الإعدادات', 'Off in settings');
   String get pastReminder => _t('فات وقته', 'Past');
   String get moreOptions => _t('خيارات أكثر', 'More options');
@@ -332,12 +345,14 @@ class S {
           'النادي كل سبت الساعة 6 مساء لمدة ساعتين',
           'ذكرني أسدد فاتورة الكهرباء الخميس',
           'عشاء الجمعة الساعة 8 مساء',
+          'أبي ساعتين فاضية بكرة',
         ]
       : const [
           'Meeting tomorrow at 10 am',
           'Gym every Saturday at 6 pm for two hours',
           'Remind me to pay the electricity bill Thursday',
           'Dinner Friday at 8 pm',
+          'Find 2 hours free tomorrow',
         ];
   String get understood => _t('فهمت:', 'I understood:');
   String get talk => _t('تكلّم', 'Speak');
@@ -395,6 +410,9 @@ class S {
   String untilDate(String d) => _t('حتى $d', 'Until $d');
   String timesN(int n) => _t('$n مرات', '$n times');
   String get repeats => _t('متكرر', 'Repeats');
+  String get repeatLabel => _t('التكرار', 'Repeat');
+  String get repeatTaskNote =>
+      _t('إذا خلّصتها تنضاف الجاية تلقائياً بموعدها.', 'When you finish it, the next one is added automatically.');
 
   String recurrenceText(RecurrenceSpec r) {
     String base;

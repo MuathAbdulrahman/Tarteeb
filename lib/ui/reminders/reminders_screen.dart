@@ -39,6 +39,14 @@ class RemindersScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.only(bottom: 96),
         children: [
+          SectionLabel(tr.daySummaries),
+          AppCard(
+            padding: EdgeInsets.zero,
+            child: Column(children: [
+              _briefRow(context, morning: true),
+              _briefRow(context, morning: false),
+            ]),
+          ),
           if (empty) EmptyState(icon: Icons.notifications_none, title: tr.noRemindersTitle, body: tr.noRemindersBody),
           if (app.intervalReminders.isNotEmpty) SectionLabel(tr.repeatingReminders),
           for (final r in app.intervalReminders)
@@ -77,6 +85,43 @@ class RemindersScreen extends StatelessWidget {
           for (final h in habitRem) _habitTile(context, h),
         ],
       ),
+    );
+  }
+
+  Widget _briefRow(BuildContext context, {required bool morning}) {
+    final app = AppScope.of(context);
+    final st = app.settings;
+    final on = morning ? st.briefMorning : st.briefEvening;
+    final at = morning ? st.briefMorningMin : st.briefEveningMin;
+    return SwitchListTile(
+      secondary: Icon(morning ? Icons.wb_sunny_outlined : Icons.nights_stay_outlined),
+      title: Text(morning ? tr.morningSummary : tr.eveningSummary),
+      subtitle: InkWell(
+        onTap: () async {
+          final m = await pickMinutes(context, initial: at);
+          if (m == null) return;
+          await app.updateSettings((x) {
+            if (morning) {
+              x.briefMorningMin = m;
+            } else {
+              x.briefEveningMin = m;
+            }
+          });
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Text('${formatMinutes(at)} · ${morning ? tr.morningSummaryHint : tr.eveningSummaryHint}',
+              style: const TextStyle(decoration: TextDecoration.underline)),
+        ),
+      ),
+      value: on,
+      onChanged: (v) => app.updateSettings((x) {
+        if (morning) {
+          x.briefMorning = v;
+        } else {
+          x.briefEvening = v;
+        }
+      }),
     );
   }
 

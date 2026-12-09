@@ -21,6 +21,7 @@ import '../domain/habit_models.dart';
 import '../domain/task_models.dart';
 import '../notifications/reminder_planner.dart';
 import '../platform/native_bridge.dart';
+import 'snapshot.dart';
 
 /// Central app controller. UI widgets listen to it; all writes go through it
 /// so reminders and derived state stay consistent.
@@ -110,8 +111,25 @@ class AppState extends ChangeNotifier {
       habitBody: (h) => tr.habitReminderBody,
       intervalReminders: intervalReminders,
       intervalBody: (r) => tr.intervalReminderBody(r.intervalMin),
+      briefMorningAt: settings.briefMorning ? settings.briefMorningMin : null,
+      briefEveningAt: settings.briefEvening ? settings.briefEveningMin : null,
+      briefTitle: tr.tabMyDay,
     );
     await native.syncReminders(specs);
+    await pushSnapshot();
+  }
+
+  /// Keeps the widget and the day summaries in step with the app's data.
+  Future<void> pushSnapshot() async {
+    await native.pushSnapshot(buildSnapshot(
+      language: settings.language,
+      calendarIds: calendarReady ? shownCalendars.map((c) => c.id).toList() : const [],
+      availStart: settings.availStart,
+      availEnd: settings.availEnd,
+      tasks: tasks,
+      habits: habits,
+      today: Day.today(),
+    ));
   }
 
   // ---------------------------------------------------------------- repeating reminders
@@ -178,6 +196,7 @@ class AppState extends ChangeNotifier {
       _eventsRange = null;
     }
     notifyListeners();
+    unawaited(pushSnapshot());
   }
 
   Future<bool> requestCalendarAccess() async {
@@ -193,6 +212,7 @@ class AppState extends ChangeNotifier {
     settings.shownCalendarIds = ids;
     await settingsRepo.save(settings);
     await reloadEvents();
+    await pushSnapshot();
   }
 
   Future<void> setDefaultCalendar(int id) async {

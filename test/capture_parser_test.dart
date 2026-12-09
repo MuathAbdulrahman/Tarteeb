@@ -240,10 +240,16 @@ void main() {
       expect(s.recurrence!.until, isNotNull);
     });
 
-    test('tasks cannot repeat: noted', () {
+    test('tasks can repeat and get a first due date', () {
       final d = p('ذكرني أسقي الزرع كل يوم');
       expect(d.kind, CaptureKind.task);
-      expect(d.notes, contains(CaptureNote.taskCannotRepeat));
+      expect(d.recurrence!.freq, RecurFreq.daily);
+      expect(d.date, isNotNull);
+      expect(d.notes, isNot(contains(CaptureNote.taskCannotRepeat)));
+      final m = p('ذكرني أدفع الإيجار كل شهر 25 أكتوبر');
+      expect(m.kind, CaptureKind.task);
+      expect(m.recurrence!.freq, RecurFreq.monthly);
+      expect(m.date!.day, 25);
     });
 
     test('monthly on the 31st warns about skipped months', () {

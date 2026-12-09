@@ -147,3 +147,36 @@ String toRRule(RecurrenceSpec r, Day start, {required bool allDay}) {
   }
   return parts.join(';');
 }
+
+/// Compact text form for storage: "weekly;1;5;2025-01-31;" (freq;interval;mask;until;count).
+String encodeRecurrence(RecurrenceSpec r) =>
+    '${r.freq.name};${r.interval};${r.weekdayMask};${r.until?.toIso() ?? ''};${r.count ?? ''}';
+
+RecurrenceSpec? decodeRecurrence(String? s) {
+  if (s == null || s.isEmpty) return null;
+  final p = s.split(';');
+  if (p.length != 5) return null;
+  RecurFreq? f;
+  for (final x in RecurFreq.values) {
+    if (x.name == p[0]) f = x;
+  }
+  final interval = int.tryParse(p[1]);
+  final mask = int.tryParse(p[2]);
+  if (f == null || interval == null || interval < 1 || mask == null || mask < 0 || mask > 0x7F) return null;
+  return RecurrenceSpec(f,
+      interval: interval, weekdayMask: mask, until: Day.tryParse(p[3]), count: p[4].isEmpty ? null : int.tryParse(p[4]));
+}
+
+/// The occurrence after [current] for a repeating item anchored at [current]
+/// (count includes [current]). Null when the rule has ended.
+Day? nextOccurrence(RecurrenceSpec r, Day current) {
+  if (r.count != null && r.count! <= 1) return null;
+  final anchored = r.freq == RecurFreq.weekly && r.weekdayMask == 0
+      ? r.copyWith(weekdayMask: 1 << current.weekdayIndex, clearCount: true)
+      : r.copyWith(clearCount: true);
+  final l = expandOccurrences(anchored, current, current.addDays(1), current.addDays(800), max: 1);
+  return l.isEmpty ? null : l.first;
+}
+
+/// The rule carried to the next occurrence (one fewer when counted).
+RecurrenceSpec carryRecurrence(RecurrenceSpec r) => r.count == null ? r : r.copyWith(count: r.count! - 1);
