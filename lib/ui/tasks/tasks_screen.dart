@@ -212,7 +212,7 @@ class _TasksScreenState extends State<TasksScreen> {
                     color: Color(c.color),
                     onTap: () => setState(() => _filter = _filter.copyWith(categoryId: c.id)),
                     onLongPress: () => Navigator.of(context)
-                        .push(MaterialPageRoute(builder: (_) => const CategoriesScreen(kind: CategoryKind.task))),
+                        .push(MaterialPageRoute(builder: (_) => const CategoriesScreen())),
                   ),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -220,7 +220,7 @@ class _TasksScreenState extends State<TasksScreen> {
                     tooltip: tr.manageCategories,
                     icon: Icon(Icons.edit_outlined, color: p.textMuted, size: 20),
                     onPressed: () => Navigator.of(context)
-                        .push(MaterialPageRoute(builder: (_) => const CategoriesScreen(kind: CategoryKind.task))),
+                        .push(MaterialPageRoute(builder: (_) => const CategoriesScreen())),
                   ),
                 ),
               ],

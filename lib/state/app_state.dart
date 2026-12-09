@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 
@@ -440,9 +441,9 @@ class AppState extends ChangeNotifier {
 
   // ---------------------------------------------------------------- backup
 
-  Future<List<int>> buildBackup() async {
+  Future<Uint8List> buildBackup() async {
     final core = await backup.exportCore();
-    return utf8.encode(const JsonEncoder.withIndent(' ').convert(core));
+    return Uint8List.fromList(utf8.encode(const JsonEncoder.withIndent(' ').convert(core)));
   }
 
   Future<void> restore(CoreBackup core) async {
