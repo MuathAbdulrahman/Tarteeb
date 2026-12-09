@@ -69,7 +69,8 @@ void main() {
     expect(find.text(tr.nowLabel), findsOneWidget);
     expect(find.text(tr.nextLabel), findsOneWidget);
     expect(find.text(tr.conflictTag), findsWidgets);
-    expect(find.text('إجازة'), findsOneWidget);
+    expect(find.textContaining('إجازة'), findsOneWidget);
+    expect(find.textContaining('غداء'), findsWidgets);
 
     for (final label in [tr.tomorrow, tr.thisWeek, tr.today]) {
       await tester.tap(find.text(label).first);
