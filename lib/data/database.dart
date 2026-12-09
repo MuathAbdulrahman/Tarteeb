@@ -150,9 +150,10 @@ class AppDatabase {
   /// v3: reminders that repeat during the day ("ذكرني أشرب موية كل ساعة").
   /// v4: repeating tasks.
   static Future<void> _addTaskRepeat(Database db) async {
-    await db.execute('ALTER TABLE tasks ADD COLUMN repeat TEXT');
-    await db.execute('ALTER TABLE tasks ADD COLUMN series_id INTEGER');
-    await db.execute('CREATE INDEX idx_tasks_series ON tasks(series_id, due_date)');
+    final cols = (await db.rawQuery('PRAGMA table_info(tasks)')).map((r) => r['name']).toSet();
+    if (!cols.contains('repeat')) await db.execute('ALTER TABLE tasks ADD COLUMN repeat TEXT');
+    if (!cols.contains('series_id')) await db.execute('ALTER TABLE tasks ADD COLUMN series_id INTEGER');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_tasks_series ON tasks(series_id, due_date)');
   }
 
   static Future<void> _createIntervalReminders(Database db) async {

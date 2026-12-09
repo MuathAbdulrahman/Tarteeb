@@ -61,12 +61,13 @@ void main() {
         Subtask(taskId: 0, title: 'write summary', sortOrder: 1),
       ],
     ));
-    expect(native.reminders.length, 1);
+    expect(native.reminders.where((r) => r.brief.isEmpty).length, 1);
+    expect(native.reminders.where((r) => r.brief.isNotEmpty).length, 2, reason: 'morning and evening summaries');
 
     final loaded = app.taskById(t.id!)!;
     await app.setSubtaskDone(loaded, loaded.subtasks.first, true);
     await app.setTaskCompleted(app.taskById(t.id!)!, true, completeSubtasks: true);
-    expect(native.reminders, isEmpty, reason: 'completing cancels the reminder');
+    expect(native.reminders.where((r) => r.brief.isEmpty), isEmpty, reason: 'completing cancels the reminder');
     await app.addTaskUpdate(t.id!, 'Sent to manager');
     await app.addTaskUpdate(t.id!, 'Manager replied');
     await app.db.close();
