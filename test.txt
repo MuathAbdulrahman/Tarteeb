@@ -1,0 +1,102 @@
+00:00 +0: loading /home/runner/work/Tarteeb/Tarteeb/test/calendar_test.dart
+00:00 +0: /home/runner/work/Tarteeb/Tarteeb/test/calendar_test.dart: SAFETY: native calendar code never updates or deletes events
+00:00 +1: /home/runner/work/Tarteeb/Tarteeb/test/widget_test.dart: completion circle toggles only through its own tap target
+00:00 +2: /home/runner/work/Tarteeb/Tarteeb/test/widget_test.dart: completion circle toggles only through its own tap target
+00:00 +3: /home/runner/work/Tarteeb/Tarteeb/test/widget_test.dart: completion circle toggles only through its own tap target
+00:00 +4: /home/runner/work/Tarteeb/Tarteeb/test/widget_test.dart: completion circle toggles only through its own tap target
+00:00 +5: /home/runner/work/Tarteeb/Tarteeb/test/widget_test.dart: completion circle toggles only through its own tap target
+00:00 +6: /home/runner/work/Tarteeb/Tarteeb/test/widget_test.dart: Arabic and English strings and formats
+00:00 +7: /home/runner/work/Tarteeb/Tarteeb/test/recurrence_test.dart: weekly on chosen days
+00:00 +8: /home/runner/work/Tarteeb/Tarteeb/test/recurrence_test.dart: every two weeks
+00:00 +9: /home/runner/work/Tarteeb/Tarteeb/test/recurrence_test.dart: monthly on the 31st skips short months (RFC 5545)
+00:00 +10: /home/runner/work/Tarteeb/Tarteeb/test/recurrence_test.dart: yearly on Feb 29 only in leap years
+00:00 +11: /home/runner/work/Tarteeb/Tarteeb/test/recurrence_test.dart: count and until
+00:00 +12: /home/runner/work/Tarteeb/Tarteeb/test/recurrence_test.dart: alignStart moves to the first matching weekday
+00:00 +13: /home/runner/work/Tarteeb/Tarteeb/test/recurrence_test.dart: RRULE strings
+00:01 +14: /home/runner/work/Tarteeb/Tarteeb/test/phase2_test.dart: free-time questions only questions about free time are recognized
+00:01 +15: /home/runner/work/Tarteeb/Tarteeb/test/phase2_test.dart: free-time questions length, day and part of day
+00:01 +16: /home/runner/work/Tarteeb/Tarteeb/test/phase2_test.dart: free-time questions slots respect appointments, length, now and the day hours
+00:01 +17: /home/runner/work/Tarteeb/Tarteeb/test/phase2_test.dart: repeating tasks: rules encode/decode round trip and bad input
+00:01 +18: /home/runner/work/Tarteeb/Tarteeb/test/phase2_test.dart: repeating tasks: rules next occurrence
+00:01 +19: /home/runner/work/Tarteeb/Tarteeb/test/phase2_test.dart: snapshot holds open dated tasks and habits only
+00:01 +20: /home/runner/work/Tarteeb/Tarteeb/test/phase2_test.dart: day summaries are planned as daily reminders worded on the phone
+00:01 +21: /home/runner/work/Tarteeb/Tarteeb/test/phase3_test.dart: «لا يفوتك» sentences expiry with a date
+00:01 +22: /home/runner/work/Tarteeb/Tarteeb/test/phase3_test.dart: «لا يفوتك» sentences not an expiry: no date, a clock time, or plain sentences
+00:01 +23: /home/runner/work/Tarteeb/Tarteeb/test/phase3_test.dart: «جهّزني» sentences picks the right checklist and day
+00:01 +24: /home/runner/work/Tarteeb/Tarteeb/test/phase3_test.dart: «جهّزني» sentences cue without a known name asks which one; no cue is ignored
+00:01 +25: /home/runner/work/Tarteeb/Tarteeb/test/phase3_test.dart: «بانتظار» sentences finds who it depends on
+00:01 +26: /home/runner/work/Tarteeb/Tarteeb/test/phase3_test.dart: «لا يفوتك» reminders: each chosen day before, at 9:00, only in the future
+00:01 +27: /home/runner/work/Tarteeb/Tarteeb/test/phase3_test.dart: remind days are cleaned and sorted
+00:02 +28: /home/runner/work/Tarteeb/Tarteeb/test/app_smoke_test.dart: My Day, add sheet, Tools and every tool screen open without errors
+00:03 +29: /home/runner/work/Tarteeb/Tarteeb/test/app_smoke_test.dart: My Day, add sheet, Tools and every tool screen open without errors
+00:03 +30: /home/runner/work/Tarteeb/Tarteeb/test/app_smoke_test.dart: My Day, add sheet, Tools and every tool screen open without errors
+00:03 +31: /home/runner/work/Tarteeb/Tarteeb/test/app_smoke_test.dart: My Day, add sheet, Tools and every tool screen open without errors
+00:03 +32: /home/runner/work/Tarteeb/Tarteeb/test/app_smoke_test.dart: My Day, add sheet, Tools and every tool screen open without errors
+00:03 +33: /home/runner/work/Tarteeb/Tarteeb/test/app_smoke_test.dart: My Day, add sheet, Tools and every tool screen open without errors
+00:03 +34: /home/runner/work/Tarteeb/Tarteeb/test/app_smoke_test.dart: My Day, add sheet, Tools and every tool screen open without errors
+00:03 +35: /home/runner/work/Tarteeb/Tarteeb/test/app_smoke_test.dart: My Day, add sheet, Tools and every tool screen open without errors
+00:03 +36: /home/runner/work/Tarteeb/Tarteeb/test/app_smoke_test.dart: My Day, add sheet, Tools and every tool screen open without errors
+00:03 +37: /home/runner/work/Tarteeb/Tarteeb/test/app_smoke_test.dart: My Day, add sheet, Tools and every tool screen open without errors
+00:03 +38: /home/runner/work/Tarteeb/Tarteeb/test/app_smoke_test.dart: My Day, add sheet, Tools and every tool screen open without errors
+00:03 +39: /home/runner/work/Tarteeb/Tarteeb/test/app_smoke_test.dart: My Day, add sheet, Tools and every tool screen open without errors
+00:03 +40: /home/runner/work/Tarteeb/Tarteeb/test/app_smoke_test.dart: My Day, add sheet, Tools and every tool screen open without errors
+00:03 +41: /home/runner/work/Tarteeb/Tarteeb/test/app_smoke_test.dart: My Day, add sheet, Tools and every tool screen open without errors
+00:03 +42: /home/runner/work/Tarteeb/Tarteeb/test/app_smoke_test.dart: My Day, add sheet, Tools and every tool screen open without errors
+00:03 +43: /home/runner/work/Tarteeb/Tarteeb/test/app_smoke_test.dart: My Day, add sheet, Tools and every tool screen open without errors
+00:03 +44: /home/runner/work/Tarteeb/Tarteeb/test/app_smoke_test.dart: My Day, add sheet, Tools and every tool screen open without errors
+00:03 +45: /home/runner/work/Tarteeb/Tarteeb/test/app_smoke_test.dart: My Day, add sheet, Tools and every tool screen open without errors
+00:03 +46: /home/runner/work/Tarteeb/Tarteeb/test/app_smoke_test.dart: My Day, add sheet, Tools and every tool screen open without errors
+00:03 +47: /home/runner/work/Tarteeb/Tarteeb/test/app_smoke_test.dart: My Day, add sheet, Tools and every tool screen open without errors
+00:03 +48: /home/runner/work/Tarteeb/Tarteeb/test/app_smoke_test.dart: My Day, add sheet, Tools and every tool screen open without errors
+00:03 +49: /home/runner/work/Tarteeb/Tarteeb/test/app_smoke_test.dart: My Day, add sheet, Tools and every tool screen open without errors
+00:03 +50: /home/runner/work/Tarteeb/Tarteeb/test/app_smoke_test.dart: My Day, add sheet, Tools and every tool screen open without errors
+00:03 +51: /home/runner/work/Tarteeb/Tarteeb/test/app_smoke_test.dart: My Day, add sheet, Tools and every tool screen open without errors
+00:03 +52: /home/runner/work/Tarteeb/Tarteeb/test/app_smoke_test.dart: My Day, add sheet, Tools and every tool screen open without errors
+00:03 +53: /home/runner/work/Tarteeb/Tarteeb/test/app_smoke_test.dart: My Day, add sheet, Tools and every tool screen open without errors
+00:03 +54: /home/runner/work/Tarteeb/Tarteeb/test/app_smoke_test.dart: My Day, add sheet, Tools and every tool screen open without errors
+00:03 +55: /home/runner/work/Tarteeb/Tarteeb/test/app_smoke_test.dart: My Day, add sheet, Tools and every tool screen open without errors
+00:03 +56: /home/runner/work/Tarteeb/Tarteeb/test/app_smoke_test.dart: My Day, add sheet, Tools and every tool screen open without errors
+00:03 +57: /home/runner/work/Tarteeb/Tarteeb/test/app_smoke_test.dart: My Day, add sheet, Tools and every tool screen open without errors
+00:03 +58: /home/runner/work/Tarteeb/Tarteeb/test/app_smoke_test.dart: My Day, add sheet, Tools and every tool screen open without errors
+00:03 +59: /home/runner/work/Tarteeb/Tarteeb/test/app_smoke_test.dart: My Day, add sheet, Tools and every tool screen open without errors
+00:03 +60: /home/runner/work/Tarteeb/Tarteeb/test/app_smoke_test.dart: My Day, add sheet, Tools and every tool screen open without errors
+00:03 +61: /home/runner/work/Tarteeb/Tarteeb/test/app_smoke_test.dart: My Day, add sheet, Tools and every tool screen open without errors
+00:03 +62: /home/runner/work/Tarteeb/Tarteeb/test/app_smoke_test.dart: My Day, add sheet, Tools and every tool screen open without errors
+00:03 +63: /home/runner/work/Tarteeb/Tarteeb/test/app_smoke_test.dart: My Day, add sheet, Tools and every tool screen open without errors
+00:03 +64: /home/runner/work/Tarteeb/Tarteeb/test/app_smoke_test.dart: My Day, add sheet, Tools and every tool screen open without errors
+00:03 +65: /home/runner/work/Tarteeb/Tarteeb/test/app_smoke_test.dart: My Day, add sheet, Tools and every tool screen open without errors
+00:03 +66: /home/runner/work/Tarteeb/Tarteeb/test/app_smoke_test.dart: My Day, add sheet, Tools and every tool screen open without errors
+00:03 +67: /home/runner/work/Tarteeb/Tarteeb/test/app_smoke_test.dart: My Day, add sheet, Tools and every tool screen open without errors
+00:03 +68: /home/runner/work/Tarteeb/Tarteeb/test/app_smoke_test.dart: My Day, add sheet, Tools and every tool screen open without errors
+00:03 +69: /home/runner/work/Tarteeb/Tarteeb/test/app_smoke_test.dart: My Day, add sheet, Tools and every tool screen open without errors
+00:03 +70: /home/runner/work/Tarteeb/Tarteeb/test/app_smoke_test.dart: My Day, add sheet, Tools and every tool screen open without errors
+00:03 +71: /home/runner/work/Tarteeb/Tarteeb/test/app_smoke_test.dart: My Day, add sheet, Tools and every tool screen open without errors
+00:03 +72: /home/runner/work/Tarteeb/Tarteeb/test/app_smoke_test.dart: My Day, add sheet, Tools and every tool screen open without errors
+00:03 +73: /home/runner/work/Tarteeb/Tarteeb/test/app_smoke_test.dart: My Day, add sheet, Tools and every tool screen open without errors
+00:03 +74: /home/runner/work/Tarteeb/Tarteeb/test/app_smoke_test.dart: My Day, add sheet, Tools and every tool screen open without errors
+00:03 +75: /home/runner/work/Tarteeb/Tarteeb/test/app_smoke_test.dart: My Day, add sheet, Tools and every tool screen open without errors
+00:05 +76: /home/runner/work/Tarteeb/Tarteeb/test/app_smoke_test.dart: My Day, add sheet, Tools and every tool screen open without errors
+00:05 +77: /home/runner/work/Tarteeb/Tarteeb/test/app_smoke_test.dart: My Day, add sheet, Tools and every tool screen open without errors
+00:05 +78: /home/runner/work/Tarteeb/Tarteeb/test/app_smoke_test.dart: My Day, add sheet, Tools and every tool screen open without errors
+00:05 +79: /home/runner/work/Tarteeb/Tarteeb/test/app_smoke_test.dart: My Day, add sheet, Tools and every tool screen open without errors
+00:05 +80: /home/runner/work/Tarteeb/Tarteeb/test/app_smoke_test.dart: My Day, add sheet, Tools and every tool screen open without errors
+00:05 +81: /home/runner/work/Tarteeb/Tarteeb/test/app_smoke_test.dart: My Day, add sheet, Tools and every tool screen open without errors
+00:05 +82: /home/runner/work/Tarteeb/Tarteeb/test/app_smoke_test.dart: My Day, add sheet, Tools and every tool screen open without errors
+00:05 +83: /home/runner/work/Tarteeb/Tarteeb/test/integration_db_test.dart: phone calendar never assumes a destination calendar; read-only calendars are not offered
+00:05 +84: /home/runner/work/Tarteeb/Tarteeb/test/integration_db_test.dart: phone calendar creates once, reads back, and shows the new event
+00:05 +85: /home/runner/work/Tarteeb/Tarteeb/test/integration_db_test.dart: phone calendar a lost answer is resolved by reading the calendar, never by writing again
+00:05 +86: /home/runner/work/Tarteeb/Tarteeb/test/integration_db_test.dart: phone calendar a refused write is reported as failed
+00:05 +87: /home/runner/work/Tarteeb/Tarteeb/test/integration_db_test.dart: phone calendar permission denied: no events, tasks still work
+00:05 +88: /home/runner/work/Tarteeb/Tarteeb/test/integration_db_test.dart: phone calendar upgrade from database v1 keeps tasks and adds the journal
+00:06 +89: /home/runner/work/Tarteeb/Tarteeb/test/domain_test.dart: habits daily streak, unfinished today does not break it
+00:06 +90: /home/runner/work/Tarteeb/Tarteeb/test/domain_test.dart: habits a missed past day breaks the streak
+00:06 +91: /home/runner/work/Tarteeb/Tarteeb/test/domain_test.dart: habits unscheduled days do not break the streak
+00:06 +92: /home/runner/work/Tarteeb/Tarteeb/test/domain_test.dart: habits future and duplicate completions are rejected
+00:06 +93: /home/runner/work/Tarteeb/Tarteeb/test/domain_test.dart: habits schedule change applies prospectively
+00:06 +94: /home/runner/work/Tarteeb/Tarteeb/test/domain_test.dart: tasks sections; undated tasks are never overdue; follow-up never makes overdue
+00:06 +95: /home/runner/work/Tarteeb/Tarteeb/test/domain_test.dart: tasks calendar: separate due and follow-up dates show on both days; same day shows once
+00:06 +96: /home/runner/work/Tarteeb/Tarteeb/test/domain_test.dart: tasks search covers subtasks and notes
+00:06 +97: /home/runner/work/Tarteeb/Tarteeb/test/domain_test.dart: reminders completed or past reminders are cancelled; future ones scheduled
+00:06 +98: /home/runner/work/Tarteeb/Tarteeb/test/domain_test.dart: reminders habit reminder skips today once completed
+00:06 +99: /home/runner/work/Tarteeb/Tarteeb/test/domain_test.dart: repeating reminders are planned; disabled ones are not
+00:06 +100: All tests passed!
