@@ -92,7 +92,18 @@ void main() {
     // Tools and every screen behind it.
     await tester.tap(find.text(tr.tabTools));
     await settle(tester);
-    for (final title in [tr.allTasks, tr.monthCalendar, tr.tabHabits, tr.remindersTitle, tr.tabSettings]) {
+    for (final title in [
+      tr.allTasks,
+      tr.monthCalendar,
+      tr.tabHabits,
+      tr.dontMissTitle,
+      tr.waitingTitle,
+      tr.prepareMe,
+      tr.remindersTitle,
+      tr.tabSettings,
+    ]) {
+      await tester.ensureVisible(find.text(title).first);
+      await tester.pump();
       await tester.tap(find.text(title).first);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));

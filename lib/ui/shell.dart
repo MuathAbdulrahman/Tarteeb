@@ -22,6 +22,7 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell> {
   int _index = 0; // 0 = my day, 1 = tools
   StreamSubscription<String>? _launchSub;
+  StreamSubscription<String>? _shareSub;
 
   @override
   void initState() {
@@ -31,15 +32,26 @@ class _ShellState extends State<Shell> {
       if (!mounted) return;
       final app = AppScope.read(context);
       _launchSub = app.native.launchActions.listen(_onLaunchAction);
+      _shareSub = app.native.sharedTexts.listen(_onShared);
       final first = await app.native.takeLaunchAction();
       if (first != null) _onLaunchAction(first);
+      final shared = await app.native.takeSharedText();
+      if (shared != null) _onShared(shared);
     });
   }
 
   @override
   void dispose() {
     _launchSub?.cancel();
+    _shareSub?.cancel();
     super.dispose();
+  }
+
+  /// Text shared from another app: understood like typed text, nothing saved without a tap.
+  void _onShared(String text) {
+    if (!mounted) return;
+    Navigator.of(context).popUntil((r) => r.isFirst);
+    openQuickCapture(context, text: text);
   }
 
   /// Buttons on the home-screen widget.

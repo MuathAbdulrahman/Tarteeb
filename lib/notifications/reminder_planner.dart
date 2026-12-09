@@ -1,4 +1,5 @@
 import '../core/day.dart';
+import '../data/extras_repo.dart';
 import '../data/interval_reminder_repo.dart';
 import '../domain/habit_logic.dart';
 import '../domain/habit_models.dart';
@@ -8,6 +9,12 @@ import '../platform/native_bridge.dart';
 int taskReminderId(int taskId) => taskId * 10 + 1;
 int habitReminderId(int habitId) => habitId * 10 + 2;
 int intervalReminderId(int id) => id * 10 + 3;
+
+/// «لا يفوتك»: one id per (deadline, reminder) pair, in a range of its own.
+int deadlineReminderId(int id, int index) => 1000000000 + id * 16 + index;
+
+/// Time of day «لا يفوتك» reminders fire.
+const int kDeadlineReminderMinutes = 9 * 60;
 
 /// Computes the complete set of reminders that should be scheduled. The native
 /// side replaces everything it had with this list, so cancelling (task done,
@@ -27,11 +34,25 @@ List<ReminderSpec> planReminders({
   required String Function(Habit) habitBody,
   List<IntervalReminder> intervalReminders = const [],
   String Function(IntervalReminder)? intervalBody,
+  List<Deadline> deadlines = const [],
+  String Function(Deadline, int daysLeft)? deadlineBody,
   int? briefMorningAt,
   int? briefEveningAt,
   String briefTitle = '',
 }) {
   final out = <ReminderSpec>[];
+  final nowMs = now.millisecondsSinceEpoch;
+  for (final d in deadlines) {
+    if (d.id == null || d.done) continue;
+    final days = d.remindDays.take(16).toList();
+    for (var i = 0; i < days.length; i++) {
+      final day = d.expiresOn.addDays(-days[i]);
+      final at = day.atMinutes(kDeadlineReminderMinutes).millisecondsSinceEpoch;
+      if (at <= nowMs) continue;
+      out.add(ReminderSpec(
+          id: deadlineReminderId(d.id!, i), title: d.title, body: deadlineBody?.call(d, days[i]) ?? '', kind: 'once', at: at));
+    }
+  }
   // Day summaries: the text is written on the phone when they fire.
   if (briefMorningAt != null) {
     out.add(ReminderSpec(
@@ -41,7 +62,6 @@ List<ReminderSpec> planReminders({
     out.add(ReminderSpec(
         id: kBriefEveningId, title: briefTitle, body: '', kind: 'weekly', minutes: briefEveningAt, weekdayMask: 0x7F, brief: 'evening'));
   }
-  final nowMs = now.millisecondsSinceEpoch;
   for (final r in intervalReminders) {
     if (r.id == null || !r.enabled || r.intervalMin < 5 || r.endMin < r.startMin) continue;
     out.add(ReminderSpec(

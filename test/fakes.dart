@@ -13,6 +13,14 @@ class FakeNativeBridge extends NativeBridge {
 
   String? snapshot;
   String? launchAction;
+  String? sharedText;
+
+  @override
+  Future<String?> takeSharedText() async {
+    final t = sharedText;
+    sharedText = null;
+    return t;
+  }
 
   @override
   Future<void> pushSnapshot(String json) async {

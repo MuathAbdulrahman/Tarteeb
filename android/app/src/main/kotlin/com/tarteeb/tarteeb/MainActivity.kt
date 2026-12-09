@@ -50,11 +50,35 @@ class MainActivity : FlutterActivity() {
         ch.setMethodCallHandler { call, result -> handle(call, result) }
         Notifications.ensureChannels(this)
         pendingAction = intent?.getStringExtra(TodayWidget.EXTRA_ACTION)
+        pendingShare = sharedText(intent)
+    }
+
+    /** Text shared from another app (share sheet or text-selection menu). */
+    private var pendingShare: String? = null
+
+    private fun sharedText(i: Intent?): String? {
+        if (i == null) return null
+        val t = when (i.action) {
+            Intent.ACTION_SEND -> {
+                val subject = i.getStringExtra(Intent.EXTRA_SUBJECT)
+                val text = i.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
+                listOfNotNull(subject, text).filter { it.isNotBlank() }.joinToString("\n")
+            }
+            Intent.ACTION_PROCESS_TEXT -> i.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()
+            else -> null
+        }
+        return t?.trim()?.take(2000)?.ifEmpty { null }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        val shared = sharedText(intent)
+        if (shared != null) {
+            val c = channel
+            if (c == null) pendingShare = shared else c.invokeMethod("sharedText", shared)
+            return
+        }
         val action = intent.getStringExtra(TodayWidget.EXTRA_ACTION) ?: return
         val ch = channel
         if (ch == null) {
@@ -383,6 +407,11 @@ class MainActivity : FlutterActivity() {
             "openInsertEditor" -> {
                 val args = call.arguments as? Map<*, *>
                 result.success(args != null && CalendarBridge.openInsertEditor(this, args))
+            }
+
+            "takeSharedText" -> {
+                result.success(pendingShare)
+                pendingShare = null
             }
 
             "takeLaunchAction" -> {

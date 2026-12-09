@@ -14,6 +14,8 @@ import '../app_scope.dart';
 import '../calendar/calendar_screen.dart';
 import '../capture/quick_capture_screen.dart';
 import '../common.dart';
+import '../extras/deadlines_screen.dart';
+import '../extras/waiting_screen.dart';
 import '../habits/habit_detail_screen.dart';
 import '../icons.dart';
 import '../tasks/task_card.dart';
@@ -157,6 +159,26 @@ class _MyDayScreenState extends State<MyDayScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Text('+${plan.overdue.length - 5}', style: TextStyle(color: p.textMuted)),
         ));
+      }
+    }
+
+    // «لا يفوتك» within a month, and follow-ups due («بانتظار»).
+    if (isToday) {
+      final soon = app.deadlines.where((d) => !d.done && d.daysLeft(today) <= 30).toList();
+      if (soon.isNotEmpty) {
+        out.add(SectionLabel(tr.dontMissTitle));
+        for (final d in soon.take(3)) {
+          out.add(DeadlineTile(d: d, today: today));
+        }
+      }
+      final follow = app.tasks
+          .where((t) => isWaitingTask(t) && t.followUpDate != null && !t.followUpDate!.isAfter(today))
+          .toList();
+      if (follow.isNotEmpty) {
+        out.add(SectionLabel(tr.followUpToday));
+        for (final t in follow.take(3)) {
+          out.add(WaitingTile(t: t));
+        }
       }
     }
 

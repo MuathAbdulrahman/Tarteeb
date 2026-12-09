@@ -75,6 +75,14 @@ class NativeBridge {
 
   final _launch = StreamController<String>.broadcast();
 
+  final _shared = StreamController<String>.broadcast();
+
+  /// Text shared from another app while Tarteeb is open.
+  Stream<String> get sharedTexts => _shared.stream;
+
+  /// Text shared from another app that opened Tarteeb, if any.
+  Future<String?> takeSharedText() => _call<String>('takeSharedText');
+
   /// Widget buttons pressed while the app is already open.
   Stream<String> get launchActions => _launch.stream;
 
@@ -82,6 +90,7 @@ class NativeBridge {
     try {
       _ch.setMethodCallHandler((call) async {
         if (call.method == 'launchAction' && call.arguments is String) _launch.add(call.arguments as String);
+        if (call.method == 'sharedText' && call.arguments is String) _shared.add(call.arguments as String);
         return null;
       });
     } catch (_) {}

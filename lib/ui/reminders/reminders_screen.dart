@@ -3,11 +3,14 @@ import 'package:flutter/material.dart';
 import '../../core/day.dart';
 import '../../core/format.dart';
 import '../../core/strings.dart';
+import '../../data/extras_repo.dart';
 import '../../domain/habit_models.dart';
 import '../../domain/task_models.dart';
+import '../../notifications/reminder_planner.dart';
 import '../app_scope.dart';
 import '../capture/quick_capture_screen.dart';
 import '../common.dart';
+import '../extras/deadlines_screen.dart';
 import '../habits/habit_detail_screen.dart';
 import '../icons.dart';
 import '../tasks/task_detail_screen.dart';
@@ -27,7 +30,16 @@ class RemindersScreen extends StatelessWidget {
       ..sort((a, b) => a.reminderAt!.compareTo(b.reminderAt!));
     final habitRem = app.habits.where((h) => !h.habit.archived && h.habit.reminderMinutes != null).toList()
       ..sort((a, b) => a.habit.reminderMinutes!.compareTo(b.habit.reminderMinutes!));
-    final empty = app.intervalReminders.isEmpty && taskRem.isEmpty && habitRem.isEmpty;
+    final deadlineRem = <(Deadline, int)>[];
+    for (final d in app.deadlines.where((d) => !d.done)) {
+      final next = d.remindDays
+          .map((n) => d.expiresOn.addDays(-n).atMinutes(kDeadlineReminderMinutes).millisecondsSinceEpoch)
+          .where((ms) => ms > nowMs)
+          .fold<int?>(null, (a, b) => a == null || b < a ? b : a);
+      if (next != null) deadlineRem.add((d, next));
+    }
+    deadlineRem.sort((a, b) => a.$2.compareTo(b.$2));
+    final empty = app.intervalReminders.isEmpty && taskRem.isEmpty && habitRem.isEmpty && deadlineRem.isEmpty;
 
     return Scaffold(
       appBar: AppBar(title: Text(tr.remindersTitle)),
@@ -74,6 +86,22 @@ class RemindersScreen extends StatelessWidget {
                     if (ok) await app.deleteIntervalReminder(r.id!);
                   },
                 ),
+              ]),
+            ),
+          if (deadlineRem.isNotEmpty) SectionLabel(tr.dontMissTitle),
+          for (final (d, at) in deadlineRem)
+            AppCard(
+              onTap: () => editDeadline(context, d),
+              child: Row(children: [
+                Icon(Icons.event_busy_outlined, color: p.warning),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(isolate(d.title), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: p.text)),
+                    Text('${tr.nextReminder}: ${formatDateTimeMs(at)}', style: TextStyle(fontSize: 12, color: p.textMuted)),
+                  ]),
+                ),
+                Icon(Icons.chevron_left, color: p.textMuted),
               ]),
             ),
           if (taskRem.isNotEmpty)

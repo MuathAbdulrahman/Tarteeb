@@ -12,6 +12,7 @@ import '../core/strings.dart';
 import '../data/backup_service.dart';
 import '../data/database.dart';
 import '../data/demo_data.dart';
+import '../data/extras_repo.dart';
 import '../data/habit_repo.dart';
 import '../data/interval_reminder_repo.dart';
 import '../data/settings_repo.dart';
@@ -32,6 +33,7 @@ class AppState extends ChangeNotifier {
   late final TaskRepo taskRepo = TaskRepo(db.main);
   late final HabitRepo habitRepo = HabitRepo(db.main);
   late final IntervalReminderRepo intervalRepo = IntervalReminderRepo(db.main);
+  late final ExtrasRepo extrasRepo = ExtrasRepo(db.main);
   late final BackupService backup = BackupService(db);
   late final CalendarService calendarService = CalendarService(native, db.main);
 
@@ -40,6 +42,8 @@ class AppState extends ChangeNotifier {
   List<TaskItem> tasks = [];
   List<HabitWithData> habits = [];
   List<IntervalReminder> intervalReminders = [];
+  List<Deadline> deadlines = [];
+  List<ChecklistTemplate> templates = [];
   bool loaded = false;
 
   // Phone calendar (read only, except creating new events).
@@ -62,6 +66,11 @@ class AppState extends ChangeNotifier {
       await settingsRepo.save(settings);
     }
     await taskRepo.seedCategoriesIfEmpty();
+    if (!settings.templatesSeeded) {
+      await extrasRepo.seedTemplatesIfEmpty(settings.language != 'en');
+      settings.templatesSeeded = true;
+      await settingsRepo.save(settings);
+    }
     await taskRepo.purgeDeleted();
     await reloadAll();
     await refreshCalendars();
@@ -76,6 +85,8 @@ class AppState extends ChangeNotifier {
     tasks = await taskRepo.allTasks();
     habits = await habitRepo.all();
     intervalReminders = await intervalRepo.all();
+    deadlines = await extrasRepo.deadlines();
+    templates = await extrasRepo.templates();
     notifyListeners();
   }
 
@@ -111,6 +122,8 @@ class AppState extends ChangeNotifier {
       habitBody: (h) => tr.habitReminderBody,
       intervalReminders: intervalReminders,
       intervalBody: (r) => tr.intervalReminderBody(r.intervalMin),
+      deadlines: deadlines,
+      deadlineBody: (d, n) => tr.deadlineReminderBody(n, formatDayShort(d.expiresOn)),
       briefMorningAt: settings.briefMorning ? settings.briefMorningMin : null,
       briefEveningAt: settings.briefEvening ? settings.briefEveningMin : null,
       briefTitle: tr.tabMyDay,
@@ -130,6 +143,74 @@ class AppState extends ChangeNotifier {
       habits: habits,
       today: Day.today(),
     ));
+  }
+
+  // ---------------------------------------------------------------- «لا يفوتك»
+
+  Future<Deadline> addDeadline(Deadline d) async {
+    await extrasRepo.insertDeadline(d);
+    deadlines = await extrasRepo.deadlines();
+    await syncReminders();
+    notifyListeners();
+    return d;
+  }
+
+  Future<void> saveDeadline(Deadline d) async {
+    await extrasRepo.updateDeadline(d);
+    deadlines = await extrasRepo.deadlines();
+    await syncReminders();
+    notifyListeners();
+  }
+
+  Future<void> deleteDeadline(int id) async {
+    await extrasRepo.deleteDeadline(id);
+    deadlines = await extrasRepo.deadlines();
+    await syncReminders();
+    notifyListeners();
+  }
+
+  // ---------------------------------------------------------------- «جهّزني»
+
+  Future<void> saveTemplate(ChecklistTemplate t) async {
+    if (t.id == null) {
+      await extrasRepo.insertTemplate(t);
+    } else {
+      await extrasRepo.updateTemplate(t);
+    }
+    templates = await extrasRepo.templates();
+    notifyListeners();
+  }
+
+  Future<void> deleteTemplate(int id) async {
+    await extrasRepo.deleteTemplate(id);
+    templates = await extrasRepo.templates();
+    notifyListeners();
+  }
+
+  /// Creates a task whose subtasks are the template's items.
+  Future<TaskItem> useTemplate(ChecklistTemplate t, {Day? due}) async {
+    final now = AppClock.now().millisecondsSinceEpoch;
+    return addTask(TaskItem(
+      title: tr.prepareTaskTitle(t.name),
+      dueDate: due,
+      subtasks: [for (var i = 0; i < t.items.length; i++) Subtask(taskId: 0, title: t.items[i], sortOrder: i)],
+      createdAt: now,
+      updatedAt: now,
+    ));
+  }
+
+  // ---------------------------------------------------------------- «بانتظار»
+
+  /// "تابعت": notes the follow-up and asks again in a few days.
+  Future<void> followedUp(TaskItem t, {int days = 3}) async {
+    final before = t.copy();
+    final edited = t.copy()..followUpDate = Day.today().addDays(days);
+    if (edited.status == TaskStatus.notStarted) edited.status = TaskStatus.waiting;
+    await taskRepo.updateTask(edited, before);
+    await taskRepo.addUpdate(t.id!, tr.followedUpNote);
+    tasks = await taskRepo.allTasks();
+    await syncReminders();
+    notifyListeners();
   }
 
   // ---------------------------------------------------------------- repeating reminders
