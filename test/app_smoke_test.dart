@@ -97,7 +97,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       if (title == tr.remindersTitle) expect(find.text('شرب الموية'), findsOneWidget);
-      await tester.pageBack();
+      await tester.tap(find.byType(BackButton)); // pageBack() looks for the English tooltip
       await settle(tester);
     }
 
