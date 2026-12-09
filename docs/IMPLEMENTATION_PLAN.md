@@ -31,3 +31,6 @@ Decisions taken without asking (reasonable defaults):
 - Bill payments (e.g. SADAD) count as spending; credit-card repayments do not.
 - Habits can be completed only on scheduled days; unscheduled days are neutral.
 - Demo data is offered once at first launch and can be removed in Settings.
+
+> **Update (v1.1):** expense tracking and SMS reading were removed to keep Tarteeb focused
+> on planning the day (they may return as a separate app). The sections above describe v1.0.
