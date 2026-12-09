@@ -26,19 +26,6 @@ const Map<String, IconData> kHabitIcons = {
 
 IconData habitIcon(String key) => kHabitIcons[key] ?? Icons.check_circle_outline;
 
-const Map<String, IconData> kExpenseIcons = {
-  'food': Icons.restaurant_outlined,
-  'groceries': Icons.local_grocery_store_outlined,
-  'transport': Icons.directions_car_outlined,
-  'shopping': Icons.shopping_bag_outlined,
-  'bills': Icons.receipt_long_outlined,
-  'entertainment': Icons.movie_outlined,
-  'health': Icons.local_hospital_outlined,
-  'other': Icons.category_outlined,
-};
-
-IconData expenseIcon(String key) => kExpenseIcons[key] ?? Icons.category_outlined;
-
 /// Colors offered for categories and habits.
 const List<int> kPickerColors = [
   0xFF3B7DD8,

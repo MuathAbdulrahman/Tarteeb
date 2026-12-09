@@ -1,52 +1,24 @@
 # Device test checklist
 
-Use synthetic messages only: from a second phone, send yourself SMS texts copied from
-`test/sms_parser_test.dart` (change the amount each time). Record pass/fail and the
-Android version / phone model.
+Record pass/fail and the Android version / phone model.
 
 ## Install
 - [ ] APK installs; app opens in Arabic, RTL layout, Tajawal font.
 - [ ] First-launch dialog offers sample data; choosing "Start empty" shows empty states.
 - [ ] Install a newer CI build over the old one: data is preserved.
 
-## Permissions
-- [ ] Expenses page shows the onboarding card; no permission prompt before you tap.
-- [ ] Import → explanation screen → system prompt appears only after "Grant permission".
-- [ ] Deny once → guidance shown; manual "Add transaction" still works.
-- [ ] Deny twice ("Don't ask again") → "App settings" button opens the app's settings page.
-- [ ] Grant in system settings, return to app → "Check again" proceeds.
-- [ ] Revoke SMS permission in system settings while processing is on → Expenses shows
-      "permission was turned off"; no new transactions are recorded.
-- [ ] Android 13+: notification permission prompt from Settings → Notifications.
-- [ ] Android 12+: "On-time reminders" opens the Alarms & reminders page.
-
-## Historical import
-- [ ] Choose 30 days → progress, counts (scanned / recognized / duplicates / review / not transactions).
-- [ ] Preview lists items; unticking one excludes it.
-- [ ] Import again → 0 saved, all counted as duplicates.
-- [ ] OTP and personal messages never appear in the preview.
-
-## New messages (enable "Process new messages")
-- [ ] App open: send a purchase SMS → transaction appears within seconds; totals update.
-- [ ] App in background: send another → notification "Transaction recorded" (if enabled).
-- [ ] App swiped from recents: send one → open app → it appears.
-- [ ] Long multipart message (> 160 chars) → recorded once with the full text parsed.
-- [ ] Reboot phone, do not open app, send one → open app → it appears once.
-- [ ] Force stop in system settings, send one → open app → it appears once (recovered by catch-up).
-- [ ] Same message delivered twice / inbox rescan (Settings → Rescan recent) → no duplicate.
-- [ ] Two real purchases with the same amount at the same shop minutes apart → both kept
-      (second may be in "Needs review" if the bank SMS has no time).
-- [ ] Turn processing off → new messages are ignored.
-
-## Parsing & accounting
-- [ ] Message with balance + amount → amount is the transaction, not the balance.
-- [ ] Refund → shown under refunds, net spending reduced once.
-- [ ] Transfer / ATM / card repayment → shown under "Not counted as spending".
-- [ ] Foreign currency without SAR equivalent → shown under "Other currencies", not added to SAR.
-- [ ] Edit a transaction (amount, merchant, category, type) → Rescan → edit preserved.
-- [ ] Ignore a transaction → Rescan → it does not come back.
-- [ ] Review item: pick the correct amount chip → Confirm → counted in totals.
-- [ ] Merchant rule: set category with "remember for this merchant" → next import uses it.
+## My Day (build 9+)
+- [ ] Without calendar access: My Day shows the "connect your phone calendar" card; tasks and habits still show.
+- [ ] After connecting: today's appointments appear in order; all-day ones at the top.
+- [ ] "Now" and "Next" show the right appointment and a countdown that updates.
+- [ ] Two overlapping appointments are tagged «متعارض» and counted in the summary.
+- [ ] Free time ahead goes down as the day passes; the bar's red line sits at the current time.
+- [ ] Tapping a free slot opens quick add with that day and time filled in.
+- [ ] Today / Tomorrow / Week switch; tapping a day in Week opens that day.
+- [ ] Settings → «ساعات يومك» changes the free-time window.
+- [ ] Habit chips on My Day tick today's habit; long-press opens the habit.
+- [ ] Middle «إضافة» button: «تكلّم» starts voice input; «اكتب» opens quick add.
+- [ ] Tools → Reminders lists repeating, task and habit reminders.
 
 ## Tasks, calendar, habits
 - [ ] Circle tap completes only; card tap opens details; undo works.
@@ -79,6 +51,6 @@ Android version / phone model.
 - [ ] Appointment overlapping an existing one → conflict warning; «فاهم» then «احفظ رغم ذلك» saves.
 - [ ] Calendar tab shows phone appointments (orange dot); tapping one → «عدّل أو ألغِ في التقويم» opens the calendar app's editor.
 - [ ] Edit/delete an event in the calendar app, return to Tarteeb → the change shows (Tarteeb never edits it itself).
-- [ ] Deny calendar permission → tasks, habits and expenses still work; calendar tab offers the button again.
+- [ ] Deny calendar permission → tasks and habits still work; calendar tab offers the button again.
 - [ ] Settings → تقويم الجوال: untick a calendar → its events disappear; change the destination calendar.
 - [ ] Airplane mode: quick add and saving to a phone (local or synced) calendar still work.

@@ -10,12 +10,11 @@ import 'package:tarteeb/capture/capture_parser.dart';
 import 'package:tarteeb/core/day.dart';
 import 'package:tarteeb/data/backup_service.dart';
 import 'package:tarteeb/data/database.dart';
-import 'package:tarteeb/domain/finance_models.dart';
+import 'package:tarteeb/data/interval_reminder_repo.dart';
 import 'package:tarteeb/domain/habit_logic.dart';
 import 'package:tarteeb/domain/habit_models.dart';
 import 'package:tarteeb/domain/task_models.dart';
 import 'package:tarteeb/platform/native_bridge.dart';
-import 'package:tarteeb/sms/sms_parser.dart';
 import 'package:tarteeb/state/app_state.dart';
 
 import 'fakes.dart';
@@ -30,9 +29,6 @@ Future<AppState> openApp(FakeNativeBridge native) async {
 }
 
 int ms(int y, int m, int d, [int h = 12, int mi = 0]) => DateTime(y, m, d, h, mi).millisecondsSinceEpoch;
-
-RawSms sms(String body, int at, {String sender = 'TestBank', int? sentAt}) =>
-    RawSms(sender: sender, body: body, receivedAt: at, sentAt: sentAt ?? at);
 
 void main() {
   sqfliteFfiInit();
@@ -128,148 +124,39 @@ void main() {
     await app.db.close();
   });
 
-  group('SMS ingest', () {
-    final purchase = sms('Purchase of SAR 45.00 at CAFE ONE on 2024-10-10 08:05', ms(2024, 10, 10, 8, 6));
-    final purchase2 = sms('Purchase of SAR 45.00 at CAFE ONE on 2024-10-10 08:40', ms(2024, 10, 10, 8, 41));
-    final refund = sms('Refund of SAR 45.00 from CAFE ONE on 2024-10-11 10:00', ms(2024, 10, 11, 10, 1));
-    final transfer = sms('Outgoing transfer of SAR 1,000.00 to OMAR on 2024-10-11 12:00', ms(2024, 10, 11, 12, 1));
-    final otp = sms('Your OTP is 445566 for SAR 45.00 at CAFE ONE', ms(2024, 10, 10, 8, 4));
-    final personal = sms('Meet at 7?', ms(2024, 10, 10, 9), sender: '+966500000000');
-
-    test('historical import, re-import without duplicates, same-amount purchases kept', () async {
-      final native = FakeNativeBridge()..inbox = [purchase, purchase2, refund, transfer, otp, personal];
-      final app = await openApp(native);
-
-      final (cands, scanned) = await app.scanHistory(const Day(2024, 10, 1), const Day(2024, 10, 12), (_) {});
-      expect(scanned, 6);
-      final report = await app.commitImport(cands, scanned);
-      expect(report.saved, 4);
-      expect(app.txns.length, 4);
-
-      final purchases = app.txns.where((t) => t.type == TxnType.cardPurchase).toList();
-      expect(purchases.length, 2, reason: 'two legitimate purchases with the same amount');
-      final r = app.txns.firstWhere((t) => t.type == TxnType.refund);
-      expect(r.linkedTxnId, isNull, reason: 'two equal purchases -> refund link is ambiguous');
-
-      // Re-import the same period: nothing new.
-      final (cands2, scanned2) = await app.scanHistory(const Day(2024, 10, 1), const Day(2024, 10, 12), (_) {});
-      final report2 = await app.commitImport(cands2, scanned2);
-      expect(report2.saved, 0);
-      expect(report2.duplicates, 4);
-      expect(app.txns.length, 4);
-      await app.db.close();
-    });
-
-    test('receiver delivery + inbox rescan of the same message is saved once', () async {
-      final native = FakeNativeBridge()..inbox = [purchase];
-      final app = await openApp(native);
-      await app.setNewMessageProcessing(true);
-      // Broadcast copy delivered twice.
-      native.queue.add(QueuedSms('q1', purchase));
-      native.queue.add(QueuedSms('q2', purchase));
-      await app.processSmsQueue();
-      expect(app.txns.length, 1);
-      expect(native.queue, isEmpty);
-      // Inbox copy (same sentAt) via catch-up.
-      await app.finRepo.setMeta('last_scan_at', '${ms(2024, 10, 10, 8)}');
-      final rep = await app.catchUpInbox();
-      expect(rep!.saved, 0);
-      expect(app.txns.length, 1);
-      await app.db.close();
-    });
-
-    test('user corrections and ignored items survive rescans', () async {
-      final native = FakeNativeBridge()..inbox = [purchase, transfer];
-      final app = await openApp(native);
-      final (c1, s1) = await app.scanHistory(const Day(2024, 10, 1), const Day(2024, 10, 12), (_) {});
-      await app.commitImport(c1, s1);
-
-      final p = app.txns.firstWhere((t) => t.type == TxnType.cardPurchase).copy()
-        ..merchant = 'Cafe One (edited)'
-        ..amountMinor = 4400;
-      await app.saveTxn(p);
-      final tr = app.txns.firstWhere((t) => t.type == TxnType.transferOut);
-      await app.deleteTxn(tr); // ignore
-
-      final (c2, s2) = await app.scanHistory(const Day(2024, 10, 1), const Day(2024, 10, 12), (_) {});
-      await app.commitImport(c2, s2);
-      expect(app.txns.length, 1);
-      expect(app.txns.single.merchant, 'Cafe One (edited)');
-      expect(app.txns.single.amountMinor, 4400);
-      expect(app.txns.single.userEdited, isTrue);
-      await app.db.close();
-    });
-
-    test('processing disabled or permission revoked', () async {
+  group('backup', () {
+    test('round trip restores tasks, habits and repeating reminders; old finance sections are ignored', () async {
       final native = FakeNativeBridge();
       final app = await openApp(native);
-      native.queue.add(QueuedSms('q1', purchase));
-      await app.processSmsQueue();
-      expect(app.txns, isEmpty, reason: 'disabled by default: queue is discarded');
-
-      native.perms = const SmsPermissions(PermState.denied, PermState.denied);
-      expect(await app.setNewMessageProcessing(true), isFalse);
-      expect(app.settings.smsNewMessages, isFalse);
-      // Manual entry still works.
-      await app.addManualTxn(FinTxn(
-        source: TxnSource.manual,
-        status: TxnStatus.confirmed,
-        type: TxnType.cardPurchase,
-        amountMinor: 1000,
-        txnAt: ms(2024, 10, 12),
-        tsSource: TimestampSource.manual,
-        createdAt: 0,
-        updatedAt: 0,
-      ));
-      expect(app.txns.length, 1);
-      await app.db.close();
-    });
-
-    test('deleting financial data keeps tasks and habits', () async {
-      final native = FakeNativeBridge()..inbox = [purchase];
-      final app = await openApp(native);
-      await app.addTask(TaskItem(title: 'keep me', createdAt: 0, updatedAt: 0));
-      final (c, s) = await app.scanHistory(const Day(2024, 10, 1), const Day(2024, 10, 12), (_) {});
-      await app.commitImport(c, s);
-      expect(app.txns, isNotEmpty);
-      await app.deleteAllFinancialData();
-      expect(app.txns, isEmpty);
-      expect(app.tasks.single.title, 'keep me');
-      expect(app.expenseCategories.length, 8);
-      await app.db.close();
-    });
-  });
-
-  group('backup', () {
-    test('round trip restores tasks and habits; finance only when included', () async {
-      final native = FakeNativeBridge()..inbox = [sms('Purchase of SAR 12.00 at SHOP', ms(2024, 10, 10))];
-      final app = await openApp(native);
       await app.insertDemoData();
+      await app.addIntervalReminder(IntervalReminder(title: 'شرب الموية', intervalMin: 60, startMin: 480, endMin: 1320));
       final taskCount = app.tasks.length;
       final habitCount = app.habits.length;
       expect(taskCount, 5);
       expect(habitCount, 4);
-      final (c, s) = await app.scanHistory(const Day(2024, 10, 1), const Day(2024, 10, 12), (_) {});
-      await app.commitImport(c, s);
 
-      final plain = await app.buildBackup();
-      final json = utf8.decode(plain);
-      expect(json.contains('fin_txns'), isFalse, reason: 'finance excluded by default');
-      expect(json.contains('SHOP'), isFalse);
-
-      final withFin = await app.buildBackup(financePassword: 'password123');
-      final core = BackupService.parse(utf8.decode(withFin));
-      expect(core.financeEnvelope, isNotNull);
-      final fin = await app.decryptFinance(core.financeEnvelope!, 'password123');
-      expect(fin!.count('fin_txns'), 1);
-      expect(await app.decryptFinance(core.financeEnvelope!, 'wrong'), isNull);
+      final bytes = await app.buildBackup();
+      final json = utf8.decode(bytes);
+      expect(json.contains('fin_txns'), isFalse);
+      final core = BackupService.parse(json);
+      expect(core.count('interval_reminders'), 1);
 
       await app.removeDemoData();
+      await app.deleteIntervalReminder(app.intervalReminders.single.id!);
       expect(app.tasks, isEmpty);
-      await app.restore(core, null);
+      await app.restore(core);
       expect(app.tasks.length, taskCount);
       expect(app.habits.length, habitCount);
-      expect(app.txns.length, 1, reason: 'finance untouched when not restored');
+      expect(app.intervalReminders.single.title, 'شرب الموية');
+
+      // A backup made by an older version with an encrypted finance section
+      // still restores its tasks and habits.
+      final old = jsonDecode(json) as Map<String, Object?>;
+      old['finance'] = {'alg': 'AES-GCM', 'data': 'xxxx'};
+      (old['data'] as Map).remove('interval_reminders');
+      final oldCore = BackupService.parse(jsonEncode(old));
+      expect(oldCore.count('tasks'), taskCount);
+      expect(oldCore.count('interval_reminders'), 0);
       await app.db.close();
     });
 

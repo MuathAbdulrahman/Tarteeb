@@ -1,12 +1,13 @@
 # Tarteeb — ترتيب
 
-Offline Android app for personal **tasks**, **habits** and **SMS-based expense tracking**.
+Offline Android day planner: **My Day** (phone calendar + tasks + free time), quick add by
+typing or voice («فهمت»), **tasks**, **habits** and **reminders**.
 Arabic (RTL) by default, English available. No account, backend, ads, analytics or cloud AI.
 
 | | |
 |---|---|
-| Framework | Flutter (Dart) + native Kotlin for SMS, reminders, files and encryption |
-| Storage | SQLite (`tarteeb.db` for tasks/habits/settings, `finance.db` for money — kept separate) |
+| Framework | Flutter (Dart) + native Kotlin for calendar, voice, reminders and files |
+| Storage | SQLite (`tarteeb.db`); appointments stay in the phone's own calendar |
 | Package id | `com.tarteeb.tarteeb` |
 
 ## Get the APK
@@ -16,7 +17,8 @@ Arabic (RTL) by default, English available. No account, backend, ads, analytics 
 2. The workflow `.github/workflows/build-apk.yml` runs on every push to `main`/`master`
    (or manually from the **Actions** tab → *Build APK* → *Run workflow*).
 3. When it finishes, open the repo's **Releases** page on your phone, download
-   `tarteeb-<n>.apk`, and allow installing from that source.
+   `tarteeb-<n>.apk` (or `tarteeb-<n>-old-phones.apk` on older 32-bit phones), and allow
+   installing from that source.
 
 The workflow regenerates the standard Gradle scaffolding with `flutter create`, runs
 `flutter analyze` and `flutter test`, then builds a release APK. Every build is signed
@@ -32,8 +34,8 @@ cd tarteeb
 flutter create --platforms=android --org com.tarteeb --project-name tarteeb .   # adds Gradle files, keeps existing ones
 flutter pub get
 flutter test
-flutter build apk --release
-# APK: build/app/outputs/flutter-apk/app-release.apk
+flutter build apk --release --split-per-abi
+# APK: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
 ```
 To keep the same signature as CI builds: `cp android/ci/debug.keystore ~/.android/debug.keystore` before building.
 
@@ -43,28 +45,28 @@ Install on a connected phone: `flutter install` or `adb install -r build/app/out
 
 ```
 lib/
-  core/        Day (date-only type), money (integer minor units), strings (ar/en), formatting
-  domain/      Models + pure logic: task grouping/calendar, habit streaks, finance totals, duplicates
+  core/        Day (date-only type), strings (ar/en), formatting, text normalization
+  capture/     «فهمت» parser: Arabic/English text → appointment, task or reminder
+  calendar/    Phone calendar model, conflict checks, safe create-only writes
+  domain/      Pure logic: day plan (busy/free/conflicts), tasks, habit streaks
   data/        SQLite schema, repositories, backups, demo data
-  sms/         Normalizer, keyword packs, parser + adapter interface, ingest (dedupe/linking)
   notifications/ Reminder planning (what should be scheduled)
   platform/    MethodChannel bridge to Kotlin
   state/       AppState controller
-  ui/          Screens: tasks, calendar, habits, expenses, settings
+  ui/          My Day, Tools (tasks, month calendar, habits, reminders, settings), quick add
 android/app/src/main/kotlin/com/tarteeb/tarteeb/
-  MainActivity.kt      channel handlers: permissions, inbox read, files, crypto
-  SmsReceiver.kt       SMS_RECEIVED receiver (multipart join, pre-filter, queue)
-  SmsQueue.kt          persistent queue drained by Dart
-  FinancialFilter.kt   on-device pre-filter (drops non-financial and OTP messages)
+  MainActivity.kt      channel handlers: permissions, voice input, files
+  CalendarBridge.kt    Calendar Provider: list, read instances, insert only
   Reminders.kt         AlarmManager reminders + boot/time-change receivers
   Notifications.kt     channels and notifications
-  CryptoUtil.kt        AES-256-GCM + PBKDF2-HMAC-SHA256 for finance backups
-test/          parser fixtures (synthetic), domain rules, SQLite integration, widgets
-docs/          plan, SMS support & limitations, device test checklist
+test/          parser fixtures, day plan, domain rules, SQLite integration, full-app smoke test
+docs/          plan, device test checklist
 ```
 
+Tarteeb never edits or deletes existing calendar appointments; changes open the calendar
+app's own editor.
+
 More: [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) ·
-[docs/SMS_SUPPORT.md](docs/SMS_SUPPORT.md) ·
 [docs/DEVICE_TEST_CHECKLIST.md](docs/DEVICE_TEST_CHECKLIST.md)
 
 ## Fonts and assets

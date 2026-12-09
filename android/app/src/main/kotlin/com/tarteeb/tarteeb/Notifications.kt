@@ -10,7 +10,6 @@ import android.os.Build
 
 object Notifications {
     const val CHANNEL_REMINDERS = "reminders"
-    const val CHANNEL_TRANSACTIONS = "transactions"
 
     fun ensureChannels(ctx: Context) {
         if (Build.VERSION.SDK_INT < 26) return
@@ -23,13 +22,8 @@ object Notifications {
                 NotificationManager.IMPORTANCE_HIGH
             )
         )
-        nm.createNotificationChannel(
-            NotificationChannel(
-                CHANNEL_TRANSACTIONS,
-                if (ar) "العمليات المالية" else "Transactions",
-                NotificationManager.IMPORTANCE_DEFAULT
-            )
-        )
+        // Old 'transactions' channel from earlier versions is removed if present.
+        nm.deleteNotificationChannel("transactions")
     }
 
     fun show(ctx: Context, id: Int, title: String, body: String, channel: String) {

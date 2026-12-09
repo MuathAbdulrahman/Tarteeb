@@ -1,7 +1,7 @@
 import '../capture/capture_models.dart';
 import '../capture/recurrence.dart';
 import '../core/day.dart';
-import '../domain/finance_logic.dart' show normalizeMerchant;
+import '../core/text_normalizer.dart';
 
 /// A calendar on the phone (Google account, Samsung, local…).
 class PhoneCalendar {
@@ -117,10 +117,10 @@ class SlotCheck {
 SlotCheck checkSlots(List<(int, int)> slots, String title, bool allDay, Iterable<PhoneEvent> events) {
   final conflicts = <PhoneEvent>{};
   final dups = <PhoneEvent>{};
-  final t = normalizeMerchant(title);
+  final t = normalizeTitle(title);
   for (final (s, e) in slots) {
     for (final ev in events) {
-      final sameTitle = t.isNotEmpty && normalizeMerchant(ev.title) == t;
+      final sameTitle = t.isNotEmpty && normalizeTitle(ev.title) == t;
       if (allDay) {
         final day = Day.fromDateTime(DateTime.fromMillisecondsSinceEpoch(s, isUtc: true));
         if (sameTitle && ev.occursOn(day)) dups.add(ev);
