@@ -121,6 +121,7 @@ List<FreeSlot> findFreeSlots(
   int availStart = 8 * 60,
   int availEnd = 22 * 60,
   int max = 6,
+  List<(int, int)> Function(Day day)? routineFor,
 }) {
   final today = Day.fromDateTime(now);
   final nowMin = now.hour * 60 + now.minute;
@@ -134,7 +135,7 @@ List<FreeSlot> findFreeSlots(
     if (q.winStart != null) lo = q.winStart!;
     if (q.winEnd != null) hi = q.winEnd!;
     if (q.winStart != null && q.winEnd == null && hi <= lo) hi = 1440;
-    final plan = buildDayPlan(day, events, const [], now: now, availStart: lo, availEnd: hi, minGap: 1);
+    final plan = buildDayPlan(day, events, const [], now: now, availStart: lo, availEnd: hi, minGap: 1, routineBusy: routineFor?.call(day) ?? const []);
     for (final (s0, e) in plan.free) {
       var s = s0;
       if (day == today) {

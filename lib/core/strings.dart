@@ -133,6 +133,27 @@ class S {
   String availabilityRange(String a, String b) => _t('من $a إلى $b', '$a – $b');
   String get fromLabel => _t('من', 'From');
   String get toLabel => _t('إلى', 'To');
+  String get calSync => _t('مزامنة المهام والعادات', 'Sync tasks and habits');
+  String get calSyncOff => _t('متوقفة', 'Off');
+  String calSyncWith(String name) => _t('مع تقويم «$name»', 'With the «$name» calendar');
+  String calSyncLast(String time) => _t('آخر مزامنة $time', 'Last synced $time');
+  String get calSyncFailed => _t('تعذرت المزامنة الأخيرة، بنحاول مرة ثانية', 'The last sync failed; it will try again');
+  String get calSyncHint => _t(
+      'أنشئ في Google Calendar تقويماً باسم «ترتيب» ثم اختره هنا. المهام والعادات تنتقل بين التطبيق وهذا التقويم في الاتجاهين، وأي تقويم آخر يبقى للقراءة فقط.',
+      'Create a calendar named «Tarteeb» in Google Calendar, then choose it here. Tasks and habits go both ways between the app and that calendar; every other calendar stays read only.');
+  String get calSyncRules => _t(
+      'مهمة = موعد مرة واحدة (علامة ✓ قبل العنوان = منجزة). عادة = موعد متكرر يومياً أو أسبوعياً.',
+      'Task = a one-time event ("✓ " before the title = done). Habit = an event repeating daily or weekly.');
+  String get calSyncStop => _t('إيقاف المزامنة', 'Stop syncing');
+  String get calSyncNow => _t('زامن الآن', 'Sync now');
+  String get calSyncNeedsWrite =>
+      _t('المزامنة تحتاج إذن قراءة وكتابة التقويم.', 'Syncing needs permission to read and write the calendar.');
+  String get calSyncNoCalendars => _t('ما فيه تقاويم قابلة للكتابة في الجوال.', 'No writable calendars on this phone.');
+  String get workHours => _t('ساعات الدوام', 'Work hours');
+  String get workHoursHint => _t('تُحسب وقت مشغول في أيام الدوام', 'Counted as busy time on work days');
+  String get workHoursOff => _t('بدون دوام', 'No work hours');
+  String get workDays => _t('أيام الدوام', 'Work days');
+  String get clearWork => _t('إلغاء الدوام', 'Remove work hours');
   String get endBeforeStart => _t('وقت النهاية لازم يكون بعد البداية', 'The end must be after the start');
 
   // ---- reminders screen ----

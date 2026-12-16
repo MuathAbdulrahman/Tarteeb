@@ -76,6 +76,7 @@ final Map<String, Map<String, _Check>> _coreSchema = {
     'color': _int,
     'start_date': _day,
     'reminder_minutes': _minutesN,
+    'time_minutes': _minutesN,
     'sort_order': _int,
     'archived': _b01,
     'created_at': _int,

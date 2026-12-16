@@ -77,6 +77,11 @@ class NativeBridge {
 
   final _shared = StreamController<String>.broadcast();
 
+  final _calChanged = StreamController<void>.broadcast();
+
+  /// Something changed in the phone's calendars while Tarteeb is open.
+  Stream<void> get calendarChanges => _calChanged.stream;
+
   /// Text shared from another app while Tarteeb is open.
   Stream<String> get sharedTexts => _shared.stream;
 
@@ -91,6 +96,7 @@ class NativeBridge {
       _ch.setMethodCallHandler((call) async {
         if (call.method == 'launchAction' && call.arguments is String) _launch.add(call.arguments as String);
         if (call.method == 'sharedText' && call.arguments is String) _shared.add(call.arguments as String);
+        if (call.method == 'calendarChanged') _calChanged.add(null);
         return null;
       });
     } catch (_) {}
@@ -172,6 +178,45 @@ class NativeBridge {
 
   Future<bool> openInsertEditor(Map<String, Object?> args) async =>
       (await _call<bool>('openInsertEditor', args)) ?? false;
+
+  // ---- two-way sync with the chosen calendar (CalendarSync.kt) ----
+  /// Events of the sync calendar. Null when it could not be read.
+  Future<List<Map<Object?, Object?>>?> syncListEvents(int calendarId) async {
+    final l = await _call<List<Object?>>('syncListEvents', {'calendarId': calendarId});
+    return l?.whereType<Map<Object?, Object?>>().toList();
+  }
+
+  /// Creates an event in the sync calendar; throws on failure.
+  Future<int?> syncInsertEvent(Map<String, Object?> args) async {
+    try {
+      return ((await _ch.invokeMethod<Object?>('syncInsertEvent', args)) as num?)?.toInt();
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
+  /// Changes an event; refused natively unless it is in [calendarId]. Throws on failure.
+  Future<void> syncUpdateEvent(int calendarId, int eventId, Map<String, Object?> args) async {
+    try {
+      await _ch.invokeMethod<Object?>('syncUpdateEvent', {...args, 'calendarId': calendarId, 'eventId': eventId});
+    } on MissingPluginException {
+      return;
+    }
+  }
+
+  /// Deletes an event; refused natively unless it is in [calendarId]. Throws on failure.
+  Future<void> syncDeleteEvent(int calendarId, int eventId) async {
+    try {
+      await _ch.invokeMethod<Object?>('syncDeleteEvent', {'calendarId': calendarId, 'eventId': eventId});
+    } on MissingPluginException {
+      return;
+    }
+  }
+
+  /// Asks the phone to fetch the latest from the calendar's account now.
+  Future<void> requestCalendarRefresh(int calendarId) async {
+    await _call<bool>('requestCalendarRefresh', {'calendarId': calendarId});
+  }
 
   // ---- notifications & reminders ----
   Future<PermState> notificationPermission() async => _perm(await _call<String>('notificationPermission'));

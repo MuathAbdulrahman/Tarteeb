@@ -125,7 +125,17 @@ object DaySummary {
         for (i in busy.indices) for (j in i + 1 until busy.size) {
             if (busy[i].begin < busy[j].end && busy[j].begin < busy[i].end) conflicts++
         }
-        val intervals = busy.map { Pair(minuteOf(it.begin), minuteOf(it.end)) }.filter { it.second > it.first }.sortedBy { it.first }
+        val intervals = ArrayList(busy.map { Pair(minuteOf(it.begin), minuteOf(it.end)) })
+        // Working hours count as busy on work days (0 = Sunday).
+        val work = snap.optJSONObject("work")
+        if (work != null) {
+            val wd = day.get(Calendar.DAY_OF_WEEK) - 1
+            val ws = work.optInt("s", 0)
+            val we = work.optInt("e", 0)
+            if ((work.optInt("mask", 0) shr wd) and 1 == 1 && we > ws) intervals.add(Pair(ws, we))
+        }
+        intervals.retainAll { it.second > it.first }
+        intervals.sortBy { it.first }
         val merged = ArrayList<Pair<Int, Int>>()
         for (x in intervals) {
             if (merged.isNotEmpty() && x.first <= merged.last().second) {

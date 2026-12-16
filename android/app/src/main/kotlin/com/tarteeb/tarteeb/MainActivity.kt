@@ -6,10 +6,12 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.database.ContentObserver
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.provider.CalendarContract
 import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -86,6 +88,34 @@ class MainActivity : FlutterActivity() {
         } else {
             ch.invokeMethod("launchAction", action)
         }
+    }
+
+    /** Tells Dart when calendar data changes (e.g. Google Calendar synced) while the app is open. */
+    private val calObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean) {
+            channel?.invokeMethod("calendarChanged", null)
+        }
+    }
+    private var observing = false
+
+    override fun onResume() {
+        super.onResume()
+        if (!observing && granted(Manifest.permission.READ_CALENDAR)) {
+            try {
+                contentResolver.registerContentObserver(CalendarContract.Events.CONTENT_URI, true, calObserver)
+                observing = true
+            } catch (e: Exception) {
+                // no live updates; the app still syncs when opened
+            }
+        }
+    }
+
+    override fun onPause() {
+        if (observing) {
+            contentResolver.unregisterContentObserver(calObserver)
+            observing = false
+        }
+        super.onPause()
     }
 
     override fun onDestroy() {
@@ -382,6 +412,46 @@ class MainActivity : FlutterActivity() {
                     return
                 }
                 onIo(result) { CalendarBridge.insertEvent(this, args) }
+            }
+
+            "syncListEvents" -> {
+                val cal = call.argument<Number>("calendarId")?.toLong() ?: 0L
+                onIo(result) { CalendarSync.list(this, cal) }
+            }
+
+            "syncInsertEvent" -> {
+                val args = call.arguments as? Map<*, *>
+                if (args == null) {
+                    result.error("bad_args", "missing", null)
+                    return
+                }
+                onIo(result) { CalendarSync.insert(this, args) }
+            }
+
+            "syncUpdateEvent" -> {
+                val args = call.arguments as? Map<*, *>
+                if (args == null) {
+                    result.error("bad_args", "missing", null)
+                    return
+                }
+                onIo(result) {
+                    CalendarSync.update(this, args)
+                    true
+                }
+            }
+
+            "syncDeleteEvent" -> {
+                val cal = call.argument<Number>("calendarId")?.toLong() ?: 0L
+                val id = call.argument<Number>("eventId")?.toLong() ?: 0L
+                onIo(result) {
+                    CalendarSync.delete(this, cal, id)
+                    true
+                }
+            }
+
+            "requestCalendarRefresh" -> {
+                val cal = call.argument<Number>("calendarId")?.toLong() ?: 0L
+                onIo(result) { CalendarSync.requestRefresh(this, cal) }
             }
 
             "readEvent" -> {

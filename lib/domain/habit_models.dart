@@ -11,6 +11,9 @@ class Habit {
 
   /// Reminder time in minutes after midnight, or null for no reminder.
   int? reminderMinutes;
+
+  /// When the habit is done (minutes after midnight), if it has a set time.
+  int? timeMinutes;
   int sortOrder;
   bool archived;
   int createdAt;
@@ -23,6 +26,7 @@ class Habit {
     required this.color,
     required this.startDate,
     this.reminderMinutes,
+    this.timeMinutes,
     this.sortOrder = 0,
     this.archived = false,
     required this.createdAt,
@@ -36,6 +40,7 @@ class Habit {
         'color': color,
         'start_date': startDate.toIso(),
         'reminder_minutes': reminderMinutes,
+        'time_minutes': timeMinutes,
         'sort_order': sortOrder,
         'archived': archived ? 1 : 0,
         'created_at': createdAt,
@@ -49,6 +54,7 @@ class Habit {
         color: m['color'] as int,
         startDate: Day.parse(m['start_date'] as String),
         reminderMinutes: m['reminder_minutes'] as int?,
+        timeMinutes: m['time_minutes'] as int?,
         sortOrder: (m['sort_order'] as int?) ?? 0,
         archived: ((m['archived'] as int?) ?? 0) == 1,
         createdAt: m['created_at'] as int,

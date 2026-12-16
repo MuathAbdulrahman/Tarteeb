@@ -110,4 +110,58 @@ class FakeNativeBridge extends NativeBridge {
       .where((e) => e['calendarId'] == calendarId && e['title'] == title && e['start'] == start)
       .map((e) => e['id'] as int)
       .toList();
+
+  // ---- two-way sync (in memory, same event store) ----
+  int syncWrites = 0;
+
+  @override
+  Future<List<Map<Object?, Object?>>?> syncListEvents(int calendarId) async {
+    if (calPerm.$1 != PermState.granted) return null;
+    return events
+        .where((e) => e['calendarId'] == calendarId)
+        .map((e) => <Object?, Object?>{
+              'id': e['id'],
+              'title': e['title'],
+              'description': e['description'] ?? '',
+              'start': e['start'],
+              'allDay': e['allDay'] ?? false,
+              'rrule': e['rrule'] ?? '',
+              'alarm': e['alarm'],
+            })
+        .toList();
+  }
+
+  @override
+  Future<int?> syncInsertEvent(Map<String, Object?> args) async {
+    syncWrites++;
+    final id = _nextId++;
+    events.add({...args, 'id': id});
+    return id;
+  }
+
+  Map<String, Object?> _inCalendar(int calendarId, int eventId) {
+    final e = events.firstWhere((e) => e['id'] == eventId, orElse: () => throw PlatformException(code: 'failed'));
+    // Same rule as CalendarSync.kt: only events of the sync calendar.
+    if (e['calendarId'] != calendarId || calendarId <= 0) throw PlatformException(code: 'failed');
+    return e;
+  }
+
+  @override
+  Future<void> syncUpdateEvent(int calendarId, int eventId, Map<String, Object?> args) async {
+    syncWrites++;
+    final e = _inCalendar(calendarId, eventId);
+    e
+      ..addAll(args)
+      ..['id'] = eventId;
+  }
+
+  @override
+  Future<void> syncDeleteEvent(int calendarId, int eventId) async {
+    syncWrites++;
+    final e = _inCalendar(calendarId, eventId);
+    events.remove(e);
+  }
+
+  @override
+  Future<void> requestCalendarRefresh(int calendarId) async {}
 }
