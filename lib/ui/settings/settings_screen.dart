@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/day.dart';
 import '../../core/format.dart';
+import '../../calendar/phone_calendar.dart';
 import '../../core/strings.dart';
 import '../../data/backup_service.dart';
 import '../../data/settings_repo.dart';
@@ -224,6 +225,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 onTap: () => showDialog<void>(context: context, builder: (_) => _WorkHoursDialog(app: app)),
               ),
             ),
+            AppCard(
+              padding: EdgeInsets.zero,
+              child: ListTile(
+                leading: const Icon(Icons.sync),
+                title: Text(tr.calSync),
+                subtitle: Text(_syncText(app)),
+                isThreeLine: app.syncCalendar != null,
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () async {
+                  if (app.calRead != PermState.granted || app.calWrite != PermState.granted) {
+                    await app.requestCalendarAccess();
+                    if (app.calRead != PermState.granted || app.calWrite != PermState.granted) {
+                      if (context.mounted) showInfoSnack(context, tr.calSyncNeedsWrite);
+                      return;
+                    }
+                  }
+                  if (context.mounted) {
+                    await showDialog<void>(context: context, builder: (_) => _CalSyncDialog(app: app));
+                  }
+                },
+              ),
+            ),
             header(tr.categoriesSection),
             AppCard(
               padding: EdgeInsets.zero,
@@ -428,5 +451,81 @@ class _WorkHoursDialogState extends State<_WorkHoursDialog> {
         ),
       ],
     );
+  }
+}
+
+String _syncText(AppState app) {
+  final c = app.syncCalendar;
+  if (c == null) return tr.calSyncOff;
+  final parts = [tr.calSyncWith(c.name)];
+  if (!app.lastCalSyncOk) {
+    parts.add(tr.calSyncFailed);
+  } else if (app.lastCalSyncAt > 0) {
+    final t = DateTime.fromMillisecondsSinceEpoch(app.lastCalSyncAt);
+    parts.add(tr.calSyncLast(formatMinutes(t.hour * 60 + t.minute)));
+  }
+  return parts.join('\n');
+}
+
+/// Picks the calendar tasks and habits sync with (both ways).
+class _CalSyncDialog extends StatelessWidget {
+  final AppState app;
+  const _CalSyncDialog({required this.app});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    final cals = app.calendars.where((c) => c.writable).toList()
+      ..sort((a, b) => (_named(b) ? 1 : 0) - (_named(a) ? 1 : 0));
+    final current = app.settings.syncCalendarId;
+    return AlertDialog(
+      title: Text(tr.calSync),
+      content: SizedBox(
+        width: double.maxFinite,
+        child: ListView(shrinkWrap: true, children: [
+          Text(tr.calSyncHint, style: TextStyle(fontSize: 13, color: p.textMuted)),
+          const SizedBox(height: 6),
+          Text(tr.calSyncRules, style: TextStyle(fontSize: 13, color: p.textMuted)),
+          const SizedBox(height: 8),
+          if (cals.isEmpty) Text(tr.calSyncNoCalendars),
+          for (final c in cals)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(c.id == current ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+                  color: Color(c.color | 0xFF000000)),
+              title: Text(c.name),
+              subtitle: Text(c.account, style: TextStyle(fontSize: 12, color: p.textMuted)),
+              onTap: () async {
+                Navigator.of(context).pop();
+                if (c.id != current) await app.setSyncCalendar(c.id);
+              },
+            ),
+        ]),
+      ),
+      actions: [
+        if (current != 0)
+          TextButton(
+            onPressed: () async {
+              Navigator.of(context).pop();
+              await app.setSyncCalendar(0);
+            },
+            child: Text(tr.calSyncStop),
+          ),
+        if (current != 0)
+          TextButton(
+            onPressed: () async {
+              Navigator.of(context).pop();
+              await app.syncWithCalendar();
+            },
+            child: Text(tr.calSyncNow),
+          ),
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(tr.cancel)),
+      ],
+    );
+  }
+
+  static bool _named(PhoneCalendar c) {
+    final n = c.name.trim().toLowerCase();
+    return n == 'ترتيب' || n == 'tarteeb';
   }
 }

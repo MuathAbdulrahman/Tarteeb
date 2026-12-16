@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 
 import '../calendar/calendar_service.dart';
+import '../calendar/calendar_sync.dart';
 import '../calendar/phone_calendar.dart';
 import '../core/day.dart';
 import '../core/format.dart';
@@ -87,6 +88,7 @@ class AppState extends ChangeNotifier {
     if (calRead == PermState.granted) await calendarService.resolvePending();
     loaded = true;
     notifyListeners();
+    _calChanges ??= native.calendarChanges.listen((_) => _onCalendarChanged());
     if (resume) unawaited(onResumed());
   }
 
@@ -104,8 +106,97 @@ class AppState extends ChangeNotifier {
   Future<void> onResumed() async {
     await refreshCalendars();
     await reloadEvents();
+    if (syncCalendar != null) unawaited(native.requestCalendarRefresh(settings.syncCalendarId));
+    await syncWithCalendar();
     await syncReminders();
     notifyListeners();
+  }
+
+  // ---------------------------------------------------------------- two-way calendar sync
+
+  StreamSubscription<void>? _calChanges;
+  Timer? _calSyncTimer;
+  Timer? _calReloadTimer;
+  bool _calSyncing = false;
+  bool _calSyncAgain = false;
+
+  /// When the last sync finished (ms), and whether it fully worked.
+  int lastCalSyncAt = 0;
+  bool lastCalSyncOk = true;
+
+  /// The calendar tasks and habits sync with, if chosen, present and writable.
+  PhoneCalendar? get syncCalendar {
+    if (settings.syncCalendarId == 0) return null;
+    final c = calendarById(settings.syncCalendarId);
+    return (c != null && c.writable) ? c : null;
+  }
+
+  bool get _canSync => syncCalendar != null && calRead == PermState.granted && calWrite == PermState.granted;
+
+  /// Chooses the sync calendar (0 = off). Links to the old one are forgotten;
+  /// on the first sync, items with the same name are matched, not duplicated.
+  Future<void> setSyncCalendar(int id) async {
+    settings.syncCalendarId = id;
+    if (settings.defaultCalendarId == id) settings.defaultCalendarId = 0;
+    await settingsRepo.save(settings);
+    await CalendarSyncEngine.clearLinks(db.main);
+    await reloadEvents();
+    notifyListeners();
+    await syncWithCalendar();
+    await pushSnapshot();
+  }
+
+  void _onCalendarChanged() {
+    _calReloadTimer?.cancel();
+    _calReloadTimer = Timer(const Duration(seconds: 2), () async {
+      await reloadEvents();
+      await syncWithCalendar();
+    });
+  }
+
+  void _scheduleCalSync() {
+    if (!_canSync || _calSyncing) return;
+    _calSyncTimer?.cancel();
+    _calSyncTimer = Timer(const Duration(seconds: 2), () => syncWithCalendar());
+  }
+
+  /// Runs one sync now. Null when sync is off or the calendar can't be read.
+  Future<SyncReport?> syncWithCalendar() async {
+    if (!_canSync) return null;
+    if (_calSyncing) {
+      _calSyncAgain = true;
+      return null;
+    }
+    _calSyncing = true;
+    _calSyncTimer?.cancel();
+    SyncReport? report;
+    try {
+      report = await CalendarSyncEngine(
+        db: db.main,
+        tasks: taskRepo,
+        habits: habitRepo,
+        native: native,
+        calendarId: settings.syncCalendarId,
+        today: Day.today(),
+      ).run();
+      lastCalSyncOk = report != null && report.failed == 0;
+      if (report != null) lastCalSyncAt = AppClock.now().millisecondsSinceEpoch;
+      if (report != null && report.localChanged) {
+        tasks = await taskRepo.allTasks();
+        habits = await habitRepo.all();
+        await syncReminders();
+      }
+    } catch (_) {
+      lastCalSyncOk = false;
+    } finally {
+      _calSyncing = false;
+    }
+    notifyListeners();
+    if (_calSyncAgain) {
+      _calSyncAgain = false;
+      _scheduleCalSync();
+    }
+    return report;
   }
 
   // ---------------------------------------------------------------- settings
@@ -146,6 +237,8 @@ class AppState extends ChangeNotifier {
     );
     await native.syncReminders(specs);
     await pushSnapshot();
+    // Every change to tasks/habits ends here: send it to the sync calendar soon.
+    _scheduleCalSync();
   }
 
   /// Keeps the widget and the day summaries in step with the app's data.
@@ -260,12 +353,15 @@ class AppState extends ChangeNotifier {
 
   /// Calendars shown in Tarteeb: the person's choice, or the phone's visible ones.
   List<PhoneCalendar> get shownCalendars {
+    // The sync calendar holds tasks and habits, shown as such, not as appointments.
+    final sync = settings.syncCalendarId;
     final ids = settings.shownCalendarIds;
-    if (ids == null) return calendars.where((c) => c.visible).toList();
-    return calendars.where((c) => ids.contains(c.id)).toList();
+    if (ids == null) return calendars.where((c) => c.visible && c.id != sync).toList();
+    return calendars.where((c) => ids.contains(c.id) && c.id != sync).toList();
   }
 
-  List<PhoneCalendar> get writableCalendars => calendars.where((c) => c.writable).toList();
+  List<PhoneCalendar> get writableCalendars =>
+      calendars.where((c) => c.writable && c.id != settings.syncCalendarId).toList();
 
   PhoneCalendar? calendarById(int id) {
     for (final c in calendars) {
@@ -278,7 +374,7 @@ class AppState extends ChangeNotifier {
   /// it still exists and is writable.
   PhoneCalendar? get defaultCalendar {
     final c = calendarById(settings.defaultCalendarId);
-    return (c != null && c.writable) ? c : null;
+    return (c != null && c.writable && c.id != settings.syncCalendarId) ? c : null;
   }
 
   Future<void> refreshCalendars() async {
@@ -566,6 +662,8 @@ class AppState extends ChangeNotifier {
 
   Future<void> restore(CoreBackup core) async {
     await backup.restoreCore(core);
+    // Ids may now mean other items: re-match with the calendar by name.
+    await CalendarSyncEngine.clearLinks(db.main);
     await reloadAll();
     await syncReminders();
   }

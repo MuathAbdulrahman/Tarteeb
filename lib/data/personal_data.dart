@@ -93,6 +93,7 @@ class PersonalData {
           color: s.color,
           startDate: today,
           reminderMinutes: s.reminderMinutes,
+          timeMinutes: s.atMinutes,
           createdAt: now,
         ),
         s.weekdayMask,

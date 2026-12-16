@@ -34,6 +34,25 @@ void main() {
     expect(dart.contains('updateEvent'), isFalse);
   });
 
+  test('SAFETY: two-way sync only changes or deletes events after checking they are in the sync calendar', () {
+    final kt = File('android/app/src/main/kotlin/com/tarteeb/tarteeb/CalendarSync.kt').readAsStringSync();
+    expect(kt.contains('applyBatch'), isFalse);
+    // Split into functions; each one that updates or deletes must check first.
+    final funs = kt.split(RegExp(r'\n    (?:private )?fun '));
+    var writers = 0;
+    for (final f in funs.skip(1)) {
+      final w = [f.indexOf('contentResolver.update'), f.indexOf('contentResolver.delete')].where((i) => i >= 0);
+      if (w.isEmpty) continue;
+      writers++;
+      final guard = f.indexOf('requireInSyncCalendar(ctx, calendarId, eventId)');
+      expect(guard, greaterThanOrEqualTo(0), reason: f.split('(').first);
+      expect(w.every((i) => i > guard), isTrue, reason: f.split('(').first);
+    }
+    expect(writers, 2, reason: 'update and delete');
+    // The guard compares the event's own calendar with the chosen one.
+    expect(kt, contains('c.getLong(0) == calendarId'));
+  });
+
   test('conflicts and duplicates', () {
     final events = [
       ev(1, DateTime(2026, 12, 9, 10), DateTime(2026, 12, 9, 11), title: 'اجتماع الفريق'),

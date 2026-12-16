@@ -18,7 +18,7 @@ class AppDatabase {
     final main = await f.openDatabase(
       mainPath,
       options: OpenDatabaseOptions(
-        version: 5,
+        version: 6,
         singleInstance: !inMemory,
         onConfigure: (db) async => db.execute('PRAGMA foreign_keys = ON'),
         onCreate: (db, v) async {
@@ -27,12 +27,14 @@ class AppDatabase {
           await _createIntervalReminders(db);
           await _addTaskRepeat(db);
           await _createExtras(db);
+          await _addCalendarSync(db);
         },
         onUpgrade: (db, from, to) async {
           if (from < 2) await _createJournal(db);
           if (from < 3) await _createIntervalReminders(db);
           if (from < 4) await _addTaskRepeat(db);
           if (from < 5) await _createExtras(db);
+          if (from < 6) await _addCalendarSync(db);
         },
       ),
     );
@@ -169,6 +171,22 @@ class AppDatabase {
         icon TEXT NOT NULL DEFAULT 'check',
         items TEXT NOT NULL,
         sort_order INTEGER NOT NULL DEFAULT 0
+      )''');
+  }
+
+  /// v6: habit time of day, and links between tasks/habits and the events of
+  /// the calendar they sync with.
+  static Future<void> _addCalendarSync(Database db) async {
+    final cols = (await db.rawQuery('PRAGMA table_info(habits)')).map((r) => r['name']).toSet();
+    if (!cols.contains('time_minutes')) await db.execute('ALTER TABLE habits ADD COLUMN time_minutes INTEGER');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS cal_links (
+        kind TEXT NOT NULL,
+        local_id INTEGER NOT NULL,
+        cal_id INTEGER NOT NULL,
+        event_id INTEGER NOT NULL,
+        synced TEXT NOT NULL DEFAULT '',
+        PRIMARY KEY (kind, local_id)
       )''');
   }
 

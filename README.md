@@ -66,6 +66,20 @@ docs/          plan, device test checklist
 Tarteeb never edits or deletes existing calendar appointments; changes open the calendar
 app's own editor.
 
+### Sync with Google Calendar (optional)
+Create a calendar named «ترتيب» in Google Calendar, then in Tarteeb: Settings → «مزامنة المهام والعادات»
+→ choose it. Tasks and habits then sync both ways with that one calendar (through the phone's own
+Google Calendar sync, no sign-in in Tarteeb):
+
+- **Task** = a one-time event on its due date (all-day, or timed). `✓ ` before the title = done.
+  Description = notes, alarm = reminder.
+- **Habit** = an event repeating daily (`FREQ=DAILY`) or weekly on some days (`FREQ=WEEKLY;BYDAY=SU,TU,WE`).
+  Start time = habit time, alarm = reminder.
+- Other repeating rules are ignored. If both sides changed, the app's version wins.
+
+Only events in the chosen calendar are ever changed or deleted (`CalendarSync.kt` checks each one);
+every other calendar keeps the insert-only rule above.
+
 More: [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) ·
 [docs/DEVICE_TEST_CHECKLIST.md](docs/DEVICE_TEST_CHECKLIST.md)
 

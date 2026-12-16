@@ -42,6 +42,10 @@ class AppSettings {
   /// re-added after the person deletes or changes them).
   bool personalSeeded;
 
+  /// Phone calendar that tasks and habits sync with both ways (normally a
+  /// Google calendar named «ترتيب»). 0 = off.
+  int syncCalendarId;
+
   AppSettings({
     this.theme = ThemePref.system,
     this.language = 'ar',
@@ -64,6 +68,7 @@ class AppSettings {
     this.workStart = 8 * 60,
     this.workEnd = 14 * 60 + 30,
     this.personalSeeded = false,
+    this.syncCalendarId = 0,
   });
 
   /// Busy stretch for work on [weekdayIndex] (0 = Sunday), if any.
@@ -92,6 +97,7 @@ class AppSettings {
         'work_start': '$workStart',
         'work_end': '$workEnd',
         'personal_seeded': personalSeeded ? '1' : '0',
+        'sync_calendar': '$syncCalendarId',
       };
 
   static AppSettings fromKv(Map<String, String> kv) {
@@ -118,6 +124,7 @@ class AppSettings {
       workStart: _mins(kv['work_start'], 8 * 60),
       workEnd: _mins(kv['work_end'], 14 * 60 + 30),
       personalSeeded: b('personal_seeded', false),
+      syncCalendarId: int.tryParse(kv['sync_calendar'] ?? '') ?? 0,
     );
   }
 }
