@@ -728,7 +728,10 @@ class _QuickCaptureScreenState extends State<QuickCaptureScreen> {
       if (mounted) app.ensureEvents(range);
     });
     final slots = findFreeSlots(q, app.phoneEvents,
-        now: now, availStart: app.settings.availStart, availEnd: app.settings.availEnd);
+        now: now,
+        availStart: app.settings.availStart,
+        availEnd: app.settings.availEnd,
+        routineFor: app.routineFor);
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
       decoration: BoxDecoration(color: p.card, borderRadius: BorderRadius.circular(14), border: Border.all(color: p.cardBorder)),

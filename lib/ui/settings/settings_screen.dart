@@ -8,6 +8,7 @@ import '../../core/strings.dart';
 import '../../data/backup_service.dart';
 import '../../data/settings_repo.dart';
 import '../../platform/native_bridge.dart';
+import '../../state/app_state.dart';
 import '../app_scope.dart';
 import '../common.dart';
 import '../theme.dart';
@@ -210,6 +211,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 },
               ),
             ),
+            AppCard(
+              padding: EdgeInsets.zero,
+              child: ListTile(
+                leading: const Icon(Icons.work_outline),
+                title: Text(tr.workHours),
+                subtitle: Text(st.workMask == 0
+                    ? '${tr.workHoursOff}\n${tr.workHoursHint}'
+                    : '${_daysText(st.workMask, st.weekStart)} · ${tr.availabilityRange(formatMinutes(st.workStart), formatMinutes(st.workEnd))}\n${tr.workHoursHint}'),
+                isThreeLine: true,
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => showDialog<void>(context: context, builder: (_) => _WorkHoursDialog(app: app)),
+              ),
+            ),
             header(tr.categoriesSection),
             AppCard(
               padding: EdgeInsets.zero,
@@ -314,6 +328,105 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+
+String _daysText(int mask, int weekStart) => [
+      for (var i = 0; i < 7; i++)
+        if ((mask >> ((weekStart + i) % 7)) & 1 == 1) weekdayName((weekStart + i) % 7, short: true),
+    ].join('، ');
+
+/// Work days and hours. Saved as busy time for the day plan and free-time finder.
+class _WorkHoursDialog extends StatefulWidget {
+  final AppState app;
+  const _WorkHoursDialog({required this.app});
+
+  @override
+  State<_WorkHoursDialog> createState() => _WorkHoursDialogState();
+}
+
+class _WorkHoursDialogState extends State<_WorkHoursDialog> {
+  late int _mask;
+  late int _start;
+  late int _end;
+
+  @override
+  void initState() {
+    super.initState();
+    final st = widget.app.settings;
+    _mask = st.workMask == 0 ? 0x1F : st.workMask;
+    _start = st.workStart;
+    _end = st.workEnd;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final st = widget.app.settings;
+    return AlertDialog(
+      title: Text(tr.workHours),
+      content: SingleChildScrollView(
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(tr.workDays),
+          const SizedBox(height: 8),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            for (var i = 0; i < 7; i++)
+              Builder(builder: (_) {
+                final wd = (st.weekStart + i) % 7;
+                return FilterChip(
+                  label: Text(weekdayName(wd, short: true)),
+                  selected: (_mask >> wd) & 1 == 1,
+                  onSelected: (v) => setState(() => _mask = v ? (_mask | (1 << wd)) : (_mask & ~(1 << wd))),
+                );
+              }),
+          ]),
+          const SizedBox(height: 8),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(tr.fromLabel),
+            trailing: Text(formatMinutes(_start)),
+            onTap: () async {
+              final m = await pickMinutes(context, initial: _start);
+              if (m != null) setState(() => _start = m);
+            },
+          ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(tr.toLabel),
+            trailing: Text(formatMinutes(_end)),
+            onTap: () async {
+              final m = await pickMinutes(context, initial: _end);
+              if (m != null) setState(() => _end = m);
+            },
+          ),
+        ]),
+      ),
+      actions: [
+        if (st.workMask != 0)
+          TextButton(
+            onPressed: () async {
+              await widget.app.updateSettings((x) => x.workMask = 0);
+              if (context.mounted) Navigator.of(context).pop();
+            },
+            child: Text(tr.clearWork),
+          ),
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(tr.cancel)),
+        FilledButton(
+          onPressed: () async {
+            if (_end <= _start) {
+              showInfoSnack(context, tr.endBeforeStart);
+              return;
+            }
+            await widget.app.updateSettings((x) {
+              x.workMask = _mask;
+              x.workStart = _start;
+              x.workEnd = _end;
+            });
+            if (context.mounted) Navigator.of(context).pop();
+          },
+          child: Text(tr.save),
+        ),
+      ],
     );
   }
 }

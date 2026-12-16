@@ -13,6 +13,7 @@ import 'package:tarteeb/data/backup_service.dart';
 import 'package:tarteeb/data/database.dart';
 import 'package:tarteeb/data/extras_repo.dart';
 import 'package:tarteeb/data/interval_reminder_repo.dart';
+import 'package:tarteeb/data/personal_data.dart';
 import 'package:tarteeb/domain/habit_logic.dart';
 import 'package:tarteeb/domain/habit_models.dart';
 import 'package:tarteeb/domain/task_models.dart';
@@ -23,9 +24,9 @@ import 'fakes.dart';
 
 late Directory tmp;
 
-Future<AppState> openApp(FakeNativeBridge native) async {
+Future<AppState> openApp(FakeNativeBridge native, {bool personal = false}) async {
   final db = await AppDatabase.open(factory: databaseFactoryFfi, directory: tmp.path);
-  final app = AppState(db, native);
+  final app = AppState(db, native, seedPersonalData: personal);
   await app.init(resume: false);
   return app;
 }
@@ -198,6 +199,59 @@ void main() {
     await again.db.close();
   });
 
+  test('built-in habits and schedule are added once and never overwrite the person\'s own', () async {
+    final native = FakeNativeBridge();
+    // Existing install: the person already has a walking habit with the same
+    // name and changed their day hours.
+    var app = await openApp(native);
+    await app.addHabit(
+        Habit(name: kStarterHabits.first.ar, icon: 'run', color: 0xFF000000, startDate: const Day(2024, 1, 1), createdAt: 0),
+        kAllWeekdaysMask);
+    await app.updateSettings((s) {
+      s.availStart = 6 * 60;
+      s.availEnd = 21 * 60;
+    });
+    await app.db.close();
+
+    app = await openApp(native, personal: true);
+    final names = app.habits.map((h) => h.habit.name).toList();
+    expect(names.where((n) => n == kStarterHabits.first.ar), hasLength(1), reason: 'no duplicate');
+    expect(app.habits.firstWhere((h) => h.habit.name == kStarterHabits.first.ar).habit.icon, 'run', reason: 'kept as entered');
+    expect(app.habits, hasLength(3));
+    final workout = app.habits.firstWhere((h) => h.habit.icon == 'fitness');
+    expect(workout.habit.reminderMinutes, 17 * 60 + 20);
+    expect(currentMask(workout), 1 | 4 | 8, reason: 'Sunday, Tuesday, Wednesday');
+    final bed = app.habits.firstWhere((h) => h.habit.icon == 'phone_off');
+    expect(bed.habit.reminderMinutes, 22 * 60 + 30);
+    expect(isScheduledOn(bed, Day.today()), isTrue);
+    await app.syncReminders();
+    expect(native.reminders.where((r) => r.title == workout.habit.name).single.minutes, 17 * 60 + 20);
+    // Day hours were changed by the person: kept. Work hours were empty: filled.
+    expect((app.settings.availStart, app.settings.availEnd), (6 * 60, 21 * 60));
+    expect(app.settings.workMask, 0x1F);
+    expect(app.routineFor(const Day(2024, 10, 13)), [(8 * 60, 14 * 60 + 30)], reason: 'Sunday');
+    expect(app.routineFor(const Day(2024, 10, 11)), isEmpty, reason: 'Friday');
+    expect(native.snapshot, contains('"work"'));
+
+    // Deleted habits do not come back on the next start.
+    await app.deleteHabit(workout.habit.id!);
+    await app.db.close();
+    app = await openApp(native, personal: true);
+    expect(app.habits, hasLength(2));
+    await app.db.close();
+  });
+
+  test('fresh install gets the habits, wake/sleep hours and work hours', () async {
+    final native = FakeNativeBridge();
+    final app = await openApp(native, personal: true);
+    expect(app.habits, hasLength(3));
+    expect(app.habits.first.habit.reminderMinutes, 15 * 60 + 50, reason: 'walk at 4:00, reminder 10 min before');
+    expect((app.settings.availStart, app.settings.availEnd), (7 * 60, 23 * 60));
+    expect(app.settings.briefMorningMin, 7 * 60);
+    expect((app.settings.workStart, app.settings.workEnd), (8 * 60, 14 * 60 + 30));
+    await app.db.close();
+  });
+
   group('backup', () {
     test('round trip restores tasks, habits and repeating reminders; old finance sections are ignored', () async {
       final native = FakeNativeBridge();
@@ -305,7 +359,7 @@ void main() {
       expect(native.events.length, 1);
 
       final native2 = FakeNativeBridge()..insertMode = 'lostNotWritten';
-      final app2 = AppState(app.db, native2);
+      final app2 = AppState(app.db, native2, seedPersonalData: false);
       await app2.init(resume: false);
       final plan2 = planEvent(parseCapture('موعد ثاني بكرة الساعة 5 مساء', now: AppClock.now()), 1);
       final r2 = await app2.createEvent(plan2, 'op-unknown');

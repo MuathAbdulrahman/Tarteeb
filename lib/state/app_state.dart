@@ -15,6 +15,7 @@ import '../data/demo_data.dart';
 import '../data/extras_repo.dart';
 import '../data/habit_repo.dart';
 import '../data/interval_reminder_repo.dart';
+import '../data/personal_data.dart';
 import '../data/settings_repo.dart';
 import '../data/task_repo.dart';
 import '../domain/habit_logic.dart';
@@ -54,7 +55,10 @@ class AppState extends ChangeNotifier {
   DayRange? _eventsRange;
   bool eventsLoadFailed = false;
 
-  AppState(this.db, this.native);
+  /// Adds the built-in habits and schedule on first run (off in some tests).
+  final bool seedPersonalData;
+
+  AppState(this.db, this.native, {this.seedPersonalData = true});
 
   Day get today => Day.today();
 
@@ -69,6 +73,12 @@ class AppState extends ChangeNotifier {
     if (!settings.templatesSeeded) {
       await extrasRepo.seedTemplatesIfEmpty(settings.language != 'en');
       settings.templatesSeeded = true;
+      await settingsRepo.save(settings);
+    }
+    if (seedPersonalData && !settings.personalSeeded) {
+      await PersonalData.apply(
+          habits: habitRepo, settings: settings, today: Day.today(), arabic: settings.language != 'en');
+      settings.personalSeeded = true;
       await settingsRepo.save(settings);
     }
     await taskRepo.purgeDeleted();
@@ -99,6 +109,12 @@ class AppState extends ChangeNotifier {
   }
 
   // ---------------------------------------------------------------- settings
+
+  /// Fixed busy stretches on [d] (working hours), in minutes after midnight.
+  List<(int, int)> routineFor(Day d) {
+    final w = settings.workOn(d.weekdayIndex);
+    return w == null ? const [] : [w];
+  }
 
   Future<void> updateSettings(void Function(AppSettings s) change) async {
     final oldLang = settings.language;
@@ -139,6 +155,7 @@ class AppState extends ChangeNotifier {
       calendarIds: calendarReady ? shownCalendars.map((c) => c.id).toList() : const [],
       availStart: settings.availStart,
       availEnd: settings.availEnd,
+      work: settings.workMask == 0 ? null : (settings.workMask, settings.workStart, settings.workEnd),
       tasks: tasks,
       habits: habits,
       today: Day.today(),

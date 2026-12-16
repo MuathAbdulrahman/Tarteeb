@@ -133,6 +133,11 @@ class S {
   String availabilityRange(String a, String b) => _t('من $a إلى $b', '$a – $b');
   String get fromLabel => _t('من', 'From');
   String get toLabel => _t('إلى', 'To');
+  String get workHours => _t('ساعات الدوام', 'Work hours');
+  String get workHoursHint => _t('تُحسب وقت مشغول في أيام الدوام', 'Counted as busy time on work days');
+  String get workHoursOff => _t('بدون دوام', 'No work hours');
+  String get workDays => _t('أيام الدوام', 'Work days');
+  String get clearWork => _t('إلغاء الدوام', 'Remove work hours');
   String get endBeforeStart => _t('وقت النهاية لازم يكون بعد البداية', 'The end must be after the start');
 
   // ---- reminders screen ----

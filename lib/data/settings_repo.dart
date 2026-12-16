@@ -32,6 +32,16 @@ class AppSettings {
   /// Starter «جهّزني» templates were added once (never re-added after deletion).
   bool templatesSeeded;
 
+  /// Working hours: weekdays (bit 0 = Sunday) and times in minutes after
+  /// midnight. Counted as busy time on those days. Mask 0 = no work hours.
+  int workMask;
+  int workStart;
+  int workEnd;
+
+  /// The built-in personal habits and schedule were offered once (never
+  /// re-added after the person deletes or changes them).
+  bool personalSeeded;
+
   AppSettings({
     this.theme = ThemePref.system,
     this.language = 'ar',
@@ -50,7 +60,15 @@ class AppSettings {
     this.briefEvening = true,
     this.briefEveningMin = 21 * 60 + 30,
     this.templatesSeeded = false,
+    this.workMask = 0,
+    this.workStart = 8 * 60,
+    this.workEnd = 14 * 60 + 30,
+    this.personalSeeded = false,
   });
+
+  /// Busy stretch for work on [weekdayIndex] (0 = Sunday), if any.
+  (int, int)? workOn(int weekdayIndex) =>
+      (workMask >> weekdayIndex) & 1 == 1 && workEnd > workStart ? (workStart, workEnd) : null;
 
   Map<String, String> toKv() => {
         'theme': theme.name,
@@ -70,6 +88,10 @@ class AppSettings {
         'brief_evening': briefEvening ? '1' : '0',
         'brief_evening_min': '$briefEveningMin',
         'templates_seeded': templatesSeeded ? '1' : '0',
+        'work_mask': '$workMask',
+        'work_start': '$workStart',
+        'work_end': '$workEnd',
+        'personal_seeded': personalSeeded ? '1' : '0',
       };
 
   static AppSettings fromKv(Map<String, String> kv) {
@@ -92,6 +114,10 @@ class AppSettings {
       briefEvening: b('brief_evening', true),
       briefEveningMin: _mins(kv['brief_evening_min'], 21 * 60 + 30) % 1440,
       templatesSeeded: b('templates_seeded', false),
+      workMask: (int.tryParse(kv['work_mask'] ?? '') ?? 0) & 0x7F,
+      workStart: _mins(kv['work_start'], 8 * 60),
+      workEnd: _mins(kv['work_end'], 14 * 60 + 30),
+      personalSeeded: b('personal_seeded', false),
     );
   }
 }

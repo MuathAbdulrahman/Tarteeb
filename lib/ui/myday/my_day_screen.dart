@@ -136,6 +136,7 @@ class _MyDayScreenState extends State<MyDayScreen> {
       now: now,
       availStart: app.settings.availStart,
       availEnd: app.settings.availEnd,
+      routineBusy: app.routineFor(day),
     );
     final nowMin = now.hour * 60 + now.minute;
     final out = <Widget>[];
@@ -319,7 +320,10 @@ class _MyDayScreenState extends State<MyDayScreen> {
     for (var i = 0; i < 7; i++) {
       final d = today.addDays(i);
       final plan = buildDayPlan(d, app.phoneEvents, app.tasks,
-          now: now, availStart: app.settings.availStart, availEnd: app.settings.availEnd);
+          now: now,
+          availStart: app.settings.availStart,
+          availEnd: app.settings.availEnd,
+          routineBusy: app.routineFor(d));
       final events = plan.allDay.length + plan.timed.where((x) => x.isEvent).length;
       final summary = tr.weekDaySummary(events, plan.dueOpen.length);
       out.add(AppCard(

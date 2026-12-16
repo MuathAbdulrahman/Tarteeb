@@ -105,6 +105,7 @@ DayPlan buildDayPlan(
   int availStart = 8 * 60,
   int availEnd = 22 * 60,
   int minGap = 30,
+  List<(int, int)> routineBusy = const [],
 }) {
   final today = Day.fromDateTime(now);
   final nowMin = day == today ? now.hour * 60 + now.minute : (day.isBefore(today) ? 1440 : -1);
@@ -138,6 +139,8 @@ DayPlan buildDayPlan(
 
   final busy = mergeIntervals([
     for (final x in busyItems) (x.start < 0 ? 0 : x.start, x.end! > 1440 ? 1440 : x.end!),
+    // Fixed routine such as working hours.
+    ...routineBusy,
   ]);
   final lo = availStart < availEnd ? availStart : availEnd;
   final hi = availStart < availEnd ? availEnd : availStart;
